@@ -233,14 +233,21 @@ function drawLetterSpacingText(context, text, x, y, spacing) {
   });
 }
 
-function drawStoryStars(context, rating, x, y) {
+function storyPalette() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  return dark
+    ? { paper: "#15110e", deep: "#1e1915", ink: "#f1ece2", muted: "#a29b90", brick: "#d47156", rule: "rgba(241, 236, 226, 0.24)" }
+    : { paper: "#f1ece2", deep: "#e6dfd0", ink: "#16130f", muted: "#6d665c", brick: "#9a3b26", rule: "rgba(22, 19, 15, 0.22)" };
+}
+
+function drawStoryStars(context, rating, x, y, palette) {
   const boundedRating = Math.max(0, Math.min(10, Number(rating) || 0));
   const halfStarSteps = Math.round(boundedRating);
-  const outerRadius = 25;
-  const innerRadius = 11;
+  const outerRadius = 23;
+  const innerRadius = 10;
 
   for (let index = 0; index < 5; index += 1) {
-    const centerX = x + index * 62;
+    const centerX = x + index * 58;
     const centerY = y;
     const points = [];
     for (let point = 0; point < 10; point += 1) {
@@ -249,13 +256,17 @@ function drawStoryStars(context, rating, x, y) {
       points.push([centerX + Math.cos(angle) * radius, centerY + Math.sin(angle) * radius]);
     }
 
-    context.beginPath();
-    points.forEach(([pointX, pointY], pointIndex) => {
-      if (pointIndex === 0) context.moveTo(pointX, pointY);
-      else context.lineTo(pointX, pointY);
-    });
-    context.closePath();
-    context.fillStyle = "rgba(212, 154, 87, 0.12)";
+    const tracePath = () => {
+      context.beginPath();
+      points.forEach(([pointX, pointY], pointIndex) => {
+        if (pointIndex === 0) context.moveTo(pointX, pointY);
+        else context.lineTo(pointX, pointY);
+      });
+      context.closePath();
+    };
+
+    tracePath();
+    context.fillStyle = palette.rule;
     context.fill();
 
     if (halfStarSteps > index * 2) {
@@ -265,24 +276,14 @@ function drawStoryStars(context, rating, x, y) {
         context.rect(centerX - outerRadius, centerY - outerRadius, outerRadius, outerRadius * 2);
         context.clip();
       }
-      context.beginPath();
-      points.forEach(([pointX, pointY], pointIndex) => {
-        if (pointIndex === 0) context.moveTo(pointX, pointY);
-        else context.lineTo(pointX, pointY);
-      });
-      context.closePath();
-      context.fillStyle = "#d49a57";
+      tracePath();
+      context.fillStyle = palette.brick;
       context.fill();
       context.restore();
     }
 
-    context.beginPath();
-    points.forEach(([pointX, pointY], pointIndex) => {
-      if (pointIndex === 0) context.moveTo(pointX, pointY);
-      else context.lineTo(pointX, pointY);
-    });
-    context.closePath();
-    context.strokeStyle = "rgba(212, 154, 87, 0.8)";
+    tracePath();
+    context.strokeStyle = palette.brick;
     context.lineWidth = 2;
     context.stroke();
   }
@@ -294,90 +295,101 @@ function loadStoryPoster(url) {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = () => resolve(null);
-    image.src = `/api/poster?url=${encodeURIComponent(url)}`;
+    image.src = url.startsWith("/") ? url : `/api/poster?url=${encodeURIComponent(url)}`;
   });
 }
 
-async function createStoryImage(post) {
+/* Renders the 9:16 story vignette. Used both for the live preview in the
+   critic modal and for the PNG handed to navigator.share / download. */
+async function renderStoryCanvas(post, customText = "") {
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
   canvas.height = 1920;
   const context = canvas.getContext("2d");
+  const palette = storyPalette();
 
-  const background = context.createLinearGradient(0, 0, 1080, 1920);
-  background.addColorStop(0, "#0b090a");
-  background.addColorStop(0.52, "#160d10");
-  background.addColorStop(1, "#09080a");
-  context.fillStyle = background;
+  context.fillStyle = palette.paper;
   context.fillRect(0, 0, canvas.width, canvas.height);
 
-  const accent = context.createRadialGradient(760, 530, 40, 760, 530, 900);
-  accent.addColorStop(0, "rgba(213, 141, 85, 0.16)");
-  accent.addColorStop(0.5, "rgba(122, 42, 46, 0.08)");
-  accent.addColorStop(1, "rgba(122, 42, 46, 0)");
-  context.fillStyle = accent;
-  context.fillRect(0, 0, canvas.width, canvas.height);
+  /* Editorial folio and nameplate. */
+  context.fillStyle = palette.muted;
+  context.font = "600 22px 'Instrument Sans', 'Segoe UI', Arial, sans-serif";
+  drawLetterSpacingText(context, "REVUE PERSONNELLE DE CINÉMA", 110, 112, 3);
 
-  context.fillStyle = "#f4e9db";
-  context.font = "700 25px 'Segoe UI', Arial, sans-serif";
-  drawLetterSpacingText(context, "MY-CINEMATEK", 150, 180, 6);
+  context.fillStyle = palette.ink;
+  context.font = "200 92px 'Source Serif 4', Georgia, serif";
+  context.fillText("my-cinematek", 104, 205);
 
-  context.fillStyle = "#d58d55";
-  context.fillRect(150, 214, 150, 5);
+  context.fillStyle = palette.ink;
+  context.fillRect(110, 232, 860, 3);
+  context.fillStyle = palette.brick;
+  context.fillRect(110, 232, 150, 3);
 
-  const posterX = 150;
-  const posterY = 270;
-  const posterWidth = 780;
-  const posterHeight = 1170;
+  /* Poster in a paper-deep mat. */
+  const posterX = 110;
+  const posterY = 280;
+  const posterWidth = 860;
+  const posterHeight = 930;
   const poster = await loadStoryPoster(posterFor(post));
 
+  context.fillStyle = palette.deep;
+  context.fillRect(posterX, posterY, posterWidth, posterHeight);
   if (poster) {
-    const scale = Math.min(posterWidth / poster.width, posterHeight / poster.height);
+    const scale = Math.min((posterWidth - 40) / poster.width, (posterHeight - 40) / poster.height);
     const width = poster.width * scale;
     const height = poster.height * scale;
     context.drawImage(poster, posterX + (posterWidth - width) / 2, posterY + (posterHeight - height) / 2, width, height);
   } else {
-    const fakePoster = context.createLinearGradient(posterX, posterY, posterX + posterWidth, posterY + posterHeight);
-    fakePoster.addColorStop(0, "#1d1114");
-    fakePoster.addColorStop(0.45, "#3d1f20");
-    fakePoster.addColorStop(1, "#09080a");
-    context.fillStyle = fakePoster;
-    context.fillRect(posterX, posterY, posterWidth, posterHeight);
+    context.fillStyle = palette.ink;
+    context.font = "200 64px 'Source Serif 4', Georgia, serif";
+    drawStoryText(context, movieTitleFor(post), posterX + 60, posterY + 480, posterWidth - 120, 72, 3);
+    context.fillStyle = palette.brick;
+    context.font = "600 24px 'Instrument Sans', 'Segoe UI', Arial, sans-serif";
+    drawLetterSpacingText(context, "FILM JOURNAL", posterX + 60, posterY + 590, 4);
+  }
+  context.strokeStyle = palette.rule;
+  context.lineWidth = 2;
+  context.strokeRect(posterX, posterY, posterWidth, posterHeight);
 
-    context.fillStyle = "rgba(255,255,255,0.06)";
-    context.fillRect(posterX + 40, posterY + 40, posterWidth - 80, 180);
-    context.fillStyle = "rgba(244, 233, 219, 0.9)";
-    context.font = "700 42px 'Segoe UI', Arial, sans-serif";
-    context.fillText("MY-CINEMATEK", posterX + 66, posterY + 150);
+  /* Film, review title and rating. */
+  context.fillStyle = palette.brick;
+  context.fillRect(110, 1260, 110, 4);
 
-    context.fillStyle = "#f4e9db";
-    context.font = "600 80px Georgia, 'Times New Roman', serif";
-    drawStoryText(context, movieTitleFor(post), posterX + 60, posterY + 500, 640, 80, 2);
+  context.fillStyle = palette.ink;
+  context.font = "300 58px 'Source Serif 4', Georgia, serif";
+  drawStoryText(context, movieTitleFor(post), 110, 1345, 860, 62, 2);
 
-    context.fillStyle = "rgba(212, 154, 87, 0.96)";
-    context.font = "600 28px 'Segoe UI', Arial, sans-serif";
-    context.fillText("film journal", posterX + 66, posterY + 620);
+  context.fillStyle = palette.muted;
+  context.font = "italic 30px 'Source Serif 4', Georgia, serif";
+  drawStoryText(context, post.title || "Critique", 110, 1425, 860, 36, 2);
+
+  drawStoryStars(context, post.rating, 110, 1500, palette);
+
+  /* Personal note, set by the author in the share composer. */
+  const note = String(customText || "").trim().replace(/\s+/g, " ").slice(0, 180);
+  if (note) {
+    context.fillStyle = palette.brick;
+    context.fillRect(110, 1570, 3, 170);
+    context.fillStyle = palette.ink;
+    context.font = "italic 300 36px 'Source Serif 4', Georgia, serif";
+    drawStoryText(context, `« ${note} »`, 142, 1618, 820, 48, 3);
   }
 
-  context.fillStyle = "#d58d55";
-  context.fillRect(150, 1470, 120, 4);
+  /* Footer with the link sticker hint. */
+  context.fillStyle = palette.ink;
+  context.fillRect(110, 1790, 860, 2);
+  context.fillStyle = palette.muted;
+  context.font = "600 20px 'Instrument Sans', 'Segoe UI', Arial, sans-serif";
+  drawLetterSpacingText(context, "MY-CINEMATEK · LIEN DE LA CRITIQUE", 110, 1840, 2);
+  context.fillText(new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "long", year: "numeric" }).format(new Date()), 690, 1840);
 
-  context.fillStyle = "#f4e9db";
-  context.font = "600 42px Georgia, 'Times New Roman', serif";
-  drawStoryText(context, movieTitleFor(post), 150, 1540, 780, 42, 1);
+  return canvas;
+}
 
-  context.fillStyle = "#c3b4a4";
-  context.font = "italic 25px Georgia, 'Times New Roman', serif";
-  drawStoryText(context, post.title || "Critique", 150, 1590, 780, 25, 1);
-
-  drawStoryStars(context, post.rating, 416, 1668);
-
-  context.fillStyle = "#9d8179";
-  context.font = "600 18px 'Segoe UI', Arial, sans-serif";
-  context.fillText("my-cinematek", 150, 1750);
-  context.fillText(new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "long", year: "numeric" }).format(new Date()), 730, 1750);
-
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Story image unavailable.")), "image/png"));
+function createStoryImage(post, customText = "") {
+  return renderStoryCanvas(post, customText).then((canvas) => new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Story image unavailable.")), "image/png");
+  }));
 }
 
 async function copyText(text) {
@@ -393,12 +405,12 @@ async function copyText(text) {
   field.remove();
 }
 
-async function shareCritic(post, button, status) {
+async function shareCritic(post, button, status, customText = "") {
   button.disabled = true;
   status.textContent = "Préparation de la story…";
   const url = criticShareUrl(post);
   try {
-    const blob = await createStoryImage(post);
+    const blob = await createStoryImage(post, customText);
     await copyText(url);
     const file = new File([blob], "my-cinematek-story.png", { type: "image/png" });
     if (navigator.share && navigator.canShare?.({ files: [file] })) {
@@ -417,6 +429,42 @@ async function shareCritic(post, button, status) {
   } finally {
     button.disabled = false;
   }
+}
+
+function setupShare(post, modalContent) {
+  const note = modalContent.querySelector(".share-note");
+  const linkButton = modalContent.querySelector(".share-link-button");
+  const storyButton = modalContent.querySelector(".share-story-button");
+  const status = modalContent.querySelector(".share-status");
+  const preview = modalContent.querySelector(".story-preview-canvas");
+  const storageKey = `my-cinematek-story-note-${post.id}`;
+  let savedNote = "";
+  try { savedNote = localStorage.getItem(storageKey) || ""; } catch (_) {}
+  note.value = savedNote;
+  let previewTimer;
+
+  const updatePreview = () => renderStoryCanvas(post, note.value).then((canvas) => {
+    if (!preview.isConnected) return;
+    const context = preview.getContext("2d");
+    context.clearRect(0, 0, preview.width, preview.height);
+    context.drawImage(canvas, 0, 0, preview.width, preview.height);
+  });
+
+  note.addEventListener("input", () => {
+    try { localStorage.setItem(storageKey, note.value); } catch (_) {}
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(updatePreview, 120);
+  });
+  linkButton.addEventListener("click", async () => {
+    try {
+      await copyText(criticShareUrl(post));
+      status.textContent = "Lien de la critique copié.";
+    } catch (_) {
+      status.textContent = "Le lien n’a pas pu être copié.";
+    }
+  });
+  storyButton.addEventListener("click", () => shareCritic(post, storyButton, status, note.value));
+  (document.fonts?.ready || Promise.resolve()).then(updatePreview);
 }
 
 function readingBodyMarkup(value, photos = []) {
@@ -488,7 +536,7 @@ function criticMarkup(post) {
   const photos = (post.photos || []).filter((photo) => photo.src);
   const hasSpoilers = /\[spoiler\]/i.test(`${post.body || ""}\n${post.conclusion || ""}`);
   const spoilerControls = hasSpoilers ? `<div class="spoiler-controls"><button class="spoiler-all-toggle" type="button" aria-expanded="false">Afficher tous les spoilers</button></div>` : "";
-  return `<header class="critic-reading-heading"><div class="modal-film-heading">${poster ? `<button class="poster-button" type="button" aria-label="Voir les détails du film"><img class="critic-poster" src="${escapeHtml(poster)}" alt="Affiche de ${escapeHtml(movieTitleFor(post))}" /></button>` : ""}<div class="critic-heading-copy"><p class="eyebrow">la critique</p><h2 id="modal-title">${escapeHtml(post.title || movieTitleFor(post))}</h2><p class="critic-film-title">${escapeHtml(movieTitleFor(post))}${film.year ? ` <span aria-hidden="true">·</span> ${escapeHtml(film.year)}` : ""}</p></div></div></header>${viewingContextMarkup(post)}${spoilerControls}<section class="critic-text"><div class="post-body">${readingBodyMarkup(post.body, photos)}</div></section><section class="critic-conclusion"><div class="critic-conclusion-copy"><p class="eyebrow">conclusion</p><div class="post-body">${readingBodyMarkup(post.conclusion)}</div></div><strong class="rating" aria-label="Note ${ratingLabel} sur 10"><span>${ratingLabel}</span><small>/10</small></strong></section><div class="critic-share"><button class="share-button" type="button"><span aria-hidden="true">↗</span>Partager en story</button><span class="share-status" role="status" aria-live="polite"></span></div>`;
+  return `<header class="critic-reading-heading"><div class="modal-film-heading">${poster ? `<button class="poster-button" type="button" aria-label="Voir les détails du film"><img class="critic-poster" src="${escapeHtml(poster)}" alt="Affiche de ${escapeHtml(movieTitleFor(post))}" /></button>` : ""}<div class="critic-heading-copy"><p class="eyebrow">la critique</p><h2 id="modal-title">${escapeHtml(post.title || movieTitleFor(post))}</h2><p class="critic-film-title">${escapeHtml(movieTitleFor(post))}${film.year ? ` <span aria-hidden="true">·</span> ${escapeHtml(film.year)}` : ""}</p></div></div></header>${viewingContextMarkup(post)}${spoilerControls}<section class="critic-text"><div class="post-body">${readingBodyMarkup(post.body, photos)}</div></section><section class="critic-conclusion"><div class="critic-conclusion-copy"><p class="eyebrow">conclusion</p><div class="post-body">${readingBodyMarkup(post.conclusion)}</div></div><strong class="rating" aria-label="Note ${ratingLabel} sur 10"><span>${ratingLabel}</span><small>/10</small></strong></section><div class="critic-share"><div class="share-composer"><label class="share-note-label" for="story-note">Ton texte pour la story <span>(facultatif)</span></label><textarea id="story-note" class="share-note" rows="3" maxlength="180" placeholder="Une phrase à garder de la séance…"></textarea><div class="share-composer-actions"><button class="share-button share-link-button" type="button"><span aria-hidden="true">↗</span>Copier le lien</button><button class="share-button share-story-button" type="button"><span aria-hidden="true">↓</span>Partager en story</button></div><span class="share-status" role="status" aria-live="polite"></span></div><figure class="story-preview"><canvas class="story-preview-canvas" width="270" height="480" aria-hidden="true"></canvas><figcaption>Aperçu · 9:16</figcaption></figure></div>`;
 }
 function bindCriticModal(post) {
   modalContent.querySelector(".poster-button")?.addEventListener("click", (event) => openFilmModal(post.film || { title: post.movieTitle }, event.currentTarget));
@@ -520,8 +568,7 @@ function bindCriticModal(post) {
     });
     updateSpoilerControls();
   });
-  const shareButton = modalContent.querySelector(".share-button");
-  shareButton?.addEventListener("click", () => shareCritic(post, shareButton, modalContent.querySelector(".share-status")));
+  setupShare(post, modalContent);
 }
 function openModal(post, focus = true, trigger = null) {
   activeModalPost = post;

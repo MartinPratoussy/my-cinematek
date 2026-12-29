@@ -1521,12 +1521,62 @@ ol {
 }
 
 .critic-share {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--ink);
+}
+
+.share-composer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.share-note-label {
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--brick);
+}
+
+.share-note-label span {
+    color: var(--ink-muted);
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: none;
+}
+
+.share-note {
+    width: 100%;
+    padding: 0.75rem 0.9rem;
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    font-style: italic;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--paper-deep);
+    border: 1px solid var(--rule);
+    resize: vertical;
+}
+
+.share-note::placeholder {
+    color: var(--ink-muted);
+}
+
+.share-note:focus-visible {
+    outline: 1px solid var(--brick);
+    outline-offset: 2px;
+}
+
+.share-composer-actions {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem 1.25rem;
-    padding-top: 1.25rem;
-    border-top: 1px solid var(--rule);
+    gap: 0.6rem;
 }
 
 .share-button {
@@ -1536,6 +1586,7 @@ ol {
     padding: 0.65rem 1.1rem;
     border: 1px solid var(--ink);
     background: none;
+    font-family: var(--font-sans);
     font-size: 0.8125rem;
     font-weight: 500;
     letter-spacing: 0.04em;
@@ -1544,6 +1595,10 @@ ol {
 
 .share-button span {
     display: none;
+}
+
+.share-composer-actions .share-button span {
+    display: inline;
 }
 
 .share-button:hover:not(:disabled) {
@@ -1556,9 +1611,44 @@ ol {
     cursor: progress;
 }
 
+.share-story-button {
+    background: var(--brick);
+    border-color: var(--brick);
+    color: var(--paper);
+}
+
+.share-story-button:hover:not(:disabled) {
+    background: var(--ink);
+    border-color: var(--ink);
+}
+
 .share-status {
     color: var(--ink-muted);
+    font-family: var(--font-sans);
     font-size: 0.8125rem;
+}
+
+.story-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 8rem;
+}
+
+.story-preview-canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 9 / 16;
+    background: var(--paper-deep);
+    border: 1px solid var(--rule);
+}
+
+.story-preview figcaption {
+    color: var(--ink-muted);
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
 }
 
 /* Film details view */
@@ -1710,6 +1800,16 @@ ol {
     .critic-conclusion .rating {
         flex: none;
         max-width: 8rem;
+    }
+
+    .critic-share {
+        grid-template-columns: minmax(0, 1fr) 10rem;
+        align-items: start;
+        gap: 2rem;
+    }
+
+    .story-preview {
+        width: 10rem;
     }
 }
 
