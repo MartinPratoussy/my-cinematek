@@ -1,9 +1,63 @@
 /* ==========================================================================
    my-cinematek — admin studio
 
-   Loaded after styles.css, which provides the tokens, reset and fonts.
-   Only admin-specific surfaces live here.
+   Loaded after styles.css (« La revue »), which provides the paper palette,
+   reset, masthead and running head. This sheet maps the studio surfaces onto
+   that palette and holds the admin-specific layout.
    ========================================================================== */
+
+/* Bridge the studio's existing rules with the revue's tokens. */
+:root {
+    --surface: #f8f5ee;
+    --surface-raised: var(--paper);
+    --surface-sunken: var(--paper-deep);
+
+    --ink-900: var(--paper);
+    --ink-500: var(--paper-deep);
+
+    --text: var(--ink);
+    --text-soft: var(--ink-soft);
+    --text-muted: var(--ink-muted);
+    --text-faint: rgb(22 19 15 / 0.45);
+
+    --accent: var(--brick);
+    --accent-strong: #7a2d1c;
+    --accent-warm: var(--brick);
+    --accent-glow: rgb(154 59 38 / 0.18);
+
+    --line: var(--rule);
+    --line-faint: rgb(22 19 15 / 0.12);
+    --line-strong: var(--ink);
+
+    --radius-xs: 2px;
+    --radius-sm: 3px;
+    --radius-md: 4px;
+    --radius-lg: 6px;
+
+    --shadow-sm: none;
+    --shadow-md: none;
+    --shadow-lg: 0 24px 60px rgb(22 19 15 / 0.18);
+
+    --speed: 0.2s;
+    --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-theme="dark"] {
+    --surface: #1e1915;
+    --surface-raised: var(--paper);
+    --surface-sunken: #100d0a;
+
+    --text-faint: rgb(241 236 226 / 0.42);
+
+    --accent-strong: #e88b71;
+    --accent-glow: rgb(212 113 86 / 0.22);
+
+    --line: var(--rule);
+    --line-faint: rgb(241 236 226 / 0.1);
+
+    --shadow-lg: 0 24px 60px rgb(0 0 0 / 0.5);
+}
 
 /* admin.js toggles this class to swap the login panel for the editor. */
 .hidden {
@@ -15,20 +69,23 @@
    ========================================================================== */
 
 .admin-main {
-    padding-bottom: var(--rhythm);
+    padding: 0 var(--frame) var(--rhythm);
 }
 
-/* The public sheet pads and rules every direct <section> of .journal; the
-   admin panels manage their own spacing instead. */
-.admin-main > section {
-    padding-block: 0;
-    border-top: 0;
+.admin-main button {
+    cursor: pointer;
+}
+
+.admin-main button:disabled {
+    cursor: default;
 }
 
 .admin-nav {
     display: inline-flex;
     align-items: center;
     gap: 1.5rem;
+    margin-left: auto;
+    font-family: var(--font-sans);
     font-size: 0.72rem;
     font-weight: 500;
     letter-spacing: 0.14em;
@@ -57,14 +114,18 @@
     width: min(100%, 34rem);
     margin: clamp(3rem, 12vh, 7rem) auto;
     padding: clamp(1.75rem, 4vw, 2.75rem);
-    background: linear-gradient(170deg, #1b1215 0%, var(--surface) 55%, #140f11 100%);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
+    background: var(--surface);
+    border: 1px solid var(--ink);
+    border-top: 4px double var(--ink);
 }
 
 .admin-login h1 {
+    font-family: var(--font-serif);
     font-size: clamp(2.2rem, 6vw, 3.2rem);
+    font-weight: 200;
+    font-variation-settings: "opsz" 60;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
 }
 
 .admin-login > p:not(.eyebrow) {
@@ -101,6 +162,10 @@
 .admin-heading h1 {
     margin-top: 0.5rem;
     font-size: clamp(2.4rem, 6.5vw, 4.2rem);
+    font-weight: 200;
+    font-variation-settings: "opsz" 60;
+    line-height: 1;
+    letter-spacing: -0.04em;
 }
 
 .editor-status {
@@ -108,12 +173,13 @@
     align-items: center;
     gap: 0.6em;
     padding: 0.75rem 1rem;
+    font-family: var(--font-sans);
     font-size: 0.78rem;
     letter-spacing: 0.04em;
     color: var(--text-soft);
     background: var(--surface-sunken);
-    border: 1px solid var(--line-faint);
-    border-left: 2px solid var(--accent);
+    border: 1px solid var(--rule);
+    border-left: 2px solid var(--brick);
     border-radius: var(--radius-sm);
 }
 
@@ -121,23 +187,24 @@
     display: none;
 }
 
-/* Sticky tab strip, offset to clear the topbar. */
+/* Sticky tab strip, offset to clear the running head. */
 .admin-quick-nav {
     position: sticky;
-    top: 4.35rem;
+    top: var(--running-head);
     z-index: 20;
     display: flex;
     gap: 1.5rem;
     overflow-x: auto;
     margin-inline: calc(var(--gutter) * -1);
     padding: 0.7rem var(--gutter);
+    font-family: var(--font-sans);
     font-size: 0.68rem;
     font-weight: 500;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    background: color-mix(in srgb, #0d0b0d 90%, transparent);
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
     backdrop-filter: blur(12px) saturate(130%);
-    box-shadow: inset 0 -1px 0 var(--line-faint);
+    box-shadow: inset 0 -1px 0 var(--line);
     scrollbar-width: none;
 }
 
@@ -184,7 +251,7 @@
     min-width: 0;
     padding: clamp(1.1rem, 2.5vw, 1.75rem);
     background: var(--surface);
-    border: 1px solid var(--line-faint);
+    border: 1px solid var(--rule);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-md);
 }
@@ -194,8 +261,10 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: 1rem;
+    padding-top: 0;
     padding-bottom: 0.9rem;
-    border-bottom: 1px solid var(--line-faint);
+    border-top: 0;
+    border-bottom: 1px solid var(--rule);
 }
 
 /* Several heads list the eyebrow and title as direct siblings rather than
@@ -206,8 +275,19 @@
     gap: 0.3rem;
 }
 
+.admin-main .section-head p {
+    grid-column: auto;
+    justify-self: start;
+    text-align: left;
+}
+
 .section-head h2 {
+    font-family: var(--font-serif);
     font-size: clamp(1.4rem, 2.6vw, 1.9rem);
+    font-style: normal;
+    font-weight: 400;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
 }
 
 .section-head .eyebrow {
@@ -227,11 +307,12 @@
     flex-direction: column;
     gap: 0.45rem;
     min-width: 0;
+    font-family: var(--font-sans);
     font-size: 0.64rem;
-    font-weight: 500;
-    letter-spacing: 0.16em;
+    font-weight: 600;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--text-faint);
+    color: var(--ink-muted);
 }
 
 .admin-main input,
@@ -239,13 +320,13 @@
 .admin-main select {
     width: 100%;
     padding: 0.7rem 0.85rem;
-    font: inherit;
+    font-family: var(--font-sans);
     font-size: 0.92rem;
     letter-spacing: 0;
     text-transform: none;
     color: var(--text);
-    background: var(--surface-sunken);
-    border: 1px solid var(--line-faint);
+    background: var(--surface);
+    border: 1px solid var(--rule);
     border-radius: var(--radius-sm);
     transition: border-color var(--speed) var(--ease), background var(--speed) var(--ease);
 }
@@ -322,10 +403,11 @@
 }
 
 .field-hint {
+    font-family: var(--font-sans);
     font-size: 0.72rem;
     line-height: 1.6;
     letter-spacing: 0.02em;
-    color: var(--text-muted);
+    color: var(--ink-muted);
 }
 
 .field-hint:empty {
@@ -344,37 +426,37 @@
     justify-content: center;
     gap: 0.5em;
     padding: 0.7rem 1.25rem;
+    font-family: var(--font-sans);
     font-size: 0.7rem;
-    font-weight: 500;
-    letter-spacing: 0.14em;
+    font-weight: 600;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     white-space: nowrap;
-    border-radius: 999px;
+    border-radius: 0;
     transition: background var(--speed) var(--ease), border-color var(--speed) var(--ease),
-        color var(--speed) var(--ease), transform var(--speed) var(--ease-out);
+        color var(--speed) var(--ease);
 }
 
 .primary-btn {
-    color: var(--ink-900);
-    background: var(--accent);
-    border: 1px solid var(--accent-strong);
+    color: var(--paper);
+    background: var(--brick);
+    border: 1px solid var(--brick);
 }
 
 .primary-btn:hover {
     background: var(--accent-strong);
-    transform: translateY(-2px);
+    border-color: var(--accent-strong);
 }
 
 .secondary-btn {
     color: var(--text);
-    background: var(--surface-raised);
-    border: 1px solid var(--line);
+    background: transparent;
+    border: 1px solid var(--rule);
 }
 
 .secondary-btn:hover:not(:disabled) {
-    background: var(--ink-500);
-    border-color: var(--line-strong);
-    transform: translateY(-2px);
+    background: var(--paper-deep);
+    border-color: var(--ink);
 }
 
 .secondary-btn:disabled {
@@ -384,15 +466,15 @@
 }
 
 .danger-btn {
-    color: var(--accent-warm);
+    color: var(--brick);
     background: transparent;
-    border: 1px solid color-mix(in srgb, var(--accent-warm) 45%, transparent);
+    border: 1px solid color-mix(in srgb, var(--brick) 45%, transparent);
 }
 
 .danger-btn:hover {
-    color: var(--text);
-    background: color-mix(in srgb, var(--accent-warm) 22%, transparent);
-    border-color: var(--accent-warm);
+    color: var(--paper);
+    background: var(--brick);
+    border-color: var(--brick);
 }
 
 .form-actions {
@@ -416,25 +498,27 @@
 
 .preset-tag {
     padding: 0.3rem 0.75rem;
+    font-family: var(--font-sans);
     font-size: 0.68rem;
     letter-spacing: 0.08em;
     color: var(--text-muted);
     background: transparent;
-    border: 1px solid var(--line-faint);
-    border-radius: 999px;
+    border: 1px solid var(--rule);
+    border-radius: 0;
+    cursor: pointer;
     transition: color var(--speed) var(--ease), background var(--speed) var(--ease),
         border-color var(--speed) var(--ease);
 }
 
 .preset-tag:hover {
-    color: var(--accent-strong);
-    border-color: var(--line-strong);
+    color: var(--brick);
+    border-color: var(--brick);
 }
 
 .preset-tag.selected {
-    color: var(--ink-900);
-    background: var(--accent);
-    border-color: var(--accent);
+    color: var(--paper);
+    background: var(--brick);
+    border-color: var(--brick);
 }
 
 /* ==========================================================================
@@ -447,7 +531,7 @@
     gap: 0.6rem;
     padding: 0.9rem;
     background: var(--surface-sunken);
-    border: 1px solid var(--line-faint);
+    border: 1px solid var(--rule);
     border-radius: var(--radius-sm);
 }
 
@@ -468,14 +552,13 @@
     padding: 0.5rem;
     text-align: left;
     background: var(--surface);
-    border: 1px solid var(--line-faint);
+    border: 1px solid var(--rule);
     border-radius: var(--radius-sm);
-    transition: border-color var(--speed) var(--ease), transform var(--speed) var(--ease-out);
+    transition: border-color var(--speed) var(--ease);
 }
 
 .film-result:hover {
-    border-color: var(--line-strong);
-    transform: translateY(-2px);
+    border-color: var(--ink);
 }
 
 .film-result img,
@@ -563,7 +646,7 @@
     padding: 0.5rem 0.7rem;
     text-align: left;
     background: var(--surface-raised);
-    border: 1px solid var(--line-faint);
+    border: 1px solid var(--rule);
     border-radius: var(--radius-sm);
     transition: border-color var(--speed) var(--ease);
 }
@@ -595,8 +678,8 @@
     flex-direction: column;
     gap: 0.8rem;
     padding-block: 1rem;
-    border-top: 1px solid var(--line-faint);
-    border-bottom: 1px solid var(--line-faint);
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
 }
 
 .review-photo-editor h3 {
@@ -616,7 +699,7 @@
     min-width: 0;
     padding: 0.6rem;
     background: var(--surface-sunken);
-    border: 1px solid var(--line-faint);
+    border: 1px solid var(--rule);
     border-radius: var(--radius-sm);
 }
 
@@ -646,7 +729,7 @@
 
 .admin-posts {
     padding-top: 1.5rem;
-    border-top: 1px solid var(--line-faint);
+    border-top: 1px solid var(--ink);
     scroll-margin-top: 7.5rem;
 }
 
@@ -717,7 +800,7 @@
     gap: 1rem;
     padding: 0.85rem 1rem;
     background: var(--surface);
-    border: 1px solid var(--line-faint);
+    border: 1px solid var(--rule);
     border-radius: var(--radius-sm);
     transition: border-color var(--speed) var(--ease), background var(--speed) var(--ease);
 }
@@ -817,7 +900,7 @@
     }
 
     .admin-quick-nav {
-        top: 3.9rem;
+        top: var(--running-head);
         gap: 1.1rem;
         letter-spacing: 0.12em;
     }
@@ -954,4 +1037,19 @@
         width: 1.15rem;
         height: 1.15rem;
     }
+}
+
+/* Smooth palette swap when the running-head theme toggle is pressed. */
+.admin-login,
+.admin-form,
+.admin-post,
+.admin-quick-nav,
+.editor-status,
+.film-picker,
+.film-result,
+.venue-result,
+.selected-film,
+.review-photo-draft {
+    transition: background-color 0.35s var(--ease), color 0.35s var(--ease),
+        border-color 0.35s var(--ease);
 }

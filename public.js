@@ -27,7 +27,7 @@ let filmModalRequestId = 0;
 const CRITICS_PER_PAGE = 6;
 const criticPageCache = new Map();
 const MAX_CACHED_CRITIC_PAGES = 3;
-const REVEAL_SELECTOR = ".diary-row, .recent-watch-row";
+const REVEAL_SELECTOR = ".une-story, .ledger-month, .brief";
 const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 let revealObserver = null;
 let modalReturnFocus = null;
@@ -36,8 +36,12 @@ let filmModalReturnFocus = null;
 /* Stagger elements into view as they are scrolled to. Falls back to showing
    everything at once when IntersectionObserver or motion is unavailable. */
 function observeReveals(container) {
-  const targets = [...(container || document).querySelectorAll(REVEAL_SELECTOR)].filter((element) => !element.classList.contains("is-visible"));
+  const root = container || document;
+  const candidates = [...root.querySelectorAll(REVEAL_SELECTOR)];
+  if (root.matches?.(REVEAL_SELECTOR)) candidates.unshift(root);
+  const targets = candidates.filter((element) => !element.classList.contains("is-visible"));
   if (!targets.length) return;
+  targets.forEach((element) => element.classList.add("reveal"));
   if (prefersReducedMotion?.matches || typeof IntersectionObserver === "undefined") {
     targets.forEach((element) => element.classList.add("is-visible"));
     return;
@@ -554,21 +558,46 @@ function diaryMonth(value) {
   const date = new Date(`${key}-01T00:00:00Z`);
   return { key, label: new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(date) };
 }
+function isoDate(value) {
+  const match = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? new Date(`${value}T00:00:00Z`) : null;
+}
+function longDate(value) {
+  const date = isoDate(value);
+  return date ? new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(date) : formatDate(value);
+}
+function shortDate(value) {
+  const date = isoDate(value);
+  return date ? new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(date) : formatDate(value);
+}
+function shortWeekday(value) {
+  const date = isoDate(value);
+  return date ? new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: "UTC" }).format(date) : "";
+}
+function ratingText(value) {
+  const score = Number(value);
+  return Number.isFinite(score) ? score.toFixed(1) : "--";
+}
+function placeText(post) {
+  return post.venue?.name || post.context || "";
+}
+
 function renderFeaturedReview(post) {
   if (!featuredReview || !post) return;
   const film = post.film || {};
-  const ratingValue = Number(post.rating);
-  const ratingLabel = Number.isFinite(ratingValue) ? ratingValue.toFixed(1) : "--";
-  const teaser = truncateText(spoilerPreviewText(post.body), 170);
+  const ratingLabel = ratingText(post.rating);
+  const title = movieTitleFor(post);
+  const excerpt = truncateText(spoilerPreviewText(post.body), 560);
+  const pull = post.conclusion ? truncateText(spoilerPreviewText(post.conclusion), 150) : "";
+  const poster = posterFor(post);
   featuredReview.innerHTML = `
-    <div class="featured-review-copy">
-      <p class="eyebrow">dernière critique</p>
-      <h2>${escapeHtml(post.title)}</h2>
-      <p class="featured-review-title">${escapeHtml(movieTitleFor(post))}</p>
-      <p class="featured-review-teaser">${escapeHtml(teaser)}</p>
-      <div class="featured-review-meta"><span>${escapeHtml(formatDate(post.date))}</span><span class="featured-review-rating" style="--rating-rgb: ${ratingTone(ratingValue)}" aria-label="Note ${ratingLabel} sur 10"><strong>${ratingLabel}</strong><small>/10</small></span></div>
-    </div>
-    <div class="featured-review-cover">${posterFor(post) ? `<img src="${escapeHtml(posterFor(post))}" alt="Affiche de ${escapeHtml(movieTitleFor(post))}" />` : ""}</div>
+    <p class="une-kicker"><span>À la une</span><span>Critique du ${escapeHtml(longDate(post.date))}</span></p>
+    <h2 class="une-title">${escapeHtml(post.title)}</h2>
+    <p class="une-film">${escapeHtml(title)}${film.year ? ` <span>${escapeHtml(film.year)}</span>` : ""}</p>
+    ${poster ? `<figure class="une-art"><img src="${escapeHtml(poster)}" alt="Affiche de ${escapeHtml(title)}" /><figcaption>Affiche — ${escapeHtml(title)}${film.year ? `, ${escapeHtml(film.year)}` : ""}</figcaption></figure>` : ""}
+    <div class="une-excerpt"><p>${escapeHtml(excerpt)}</p></div>
+    ${pull ? `<blockquote class="une-pull"><p>${escapeHtml(pull)}</p></blockquote>` : ""}
+    <p class="une-foot"><span class="une-place">${escapeHtml(placeText(post))}</span><span class="une-rating" aria-label="Note ${ratingLabel} sur 10"><strong>${ratingLabel}</strong><small>/10</small></span><span class="une-read">Lire la critique <span aria-hidden="true">→</span></span></p>
   `;
   featuredReview.setAttribute("role", "button");
   featuredReview.setAttribute("tabindex", "0");
@@ -579,6 +608,7 @@ function renderFeaturedReview(post) {
       openModal(post, true, featuredReview);
     }
   };
+  observeReveals(featuredReview);
 }
 function renderDiary(posts, append = false) {
   currentDiaryPosts = posts;
@@ -586,32 +616,59 @@ function renderDiary(posts, append = false) {
     if (!append) postsList.innerHTML = '<p class="empty-state">Le journal est vide.</p>';
     return;
   }
-  let previousMonth = append ? postsList.querySelector(".diary-row:last-child")?.dataset.month || "" : "";
-  const markup = posts.map((post) => {
-    const ratingValue = Number(post.rating);
-    const ratingLabel = Number.isFinite(ratingValue) ? ratingValue.toFixed(1) : "--";
+  const months = [];
+  posts.forEach((post) => {
     const month = diaryMonth(post.date);
-    const monthHeading = month.key && month.key !== previousMonth ? `<h3 class="diary-month">${escapeHtml(month.label)}</h3>` : "";
-    if (month.key) previousMonth = month.key;
-    return `${monthHeading}<button class="diary-row" type="button" data-id="${post.id}" data-month="${month.key}" style="--rating-rgb: ${ratingTone(ratingValue)}"><span class="diary-date">${diaryDateMarkup(post.date)}</span>${posterFor(post) ? `<img class="diary-poster" src="${escapeHtml(posterFor(post))}" alt="" />` : ""}<span class="diary-copy"><span class="film-kicker">${escapeHtml(movieTitleFor(post))}</span><strong>${escapeHtml(post.title)}</strong><span class="diary-venue">${venueButton(post.venue) || escapeHtml(post.context || "")}</span></span><span class="diary-rating" aria-label="Note ${ratingLabel} sur 10"><strong>${ratingLabel}</strong><small>/10</small></span><span class="diary-arrow" aria-hidden="true">&rarr;</span></button>`;
+    const last = months[months.length - 1];
+    if (last && last.key === month.key) last.posts.push(post);
+    else months.push({ ...month, posts: [post] });
+  });
+  const markup = months.map((month) => {
+    const [monthName = month.label, year = ""] = month.label.split(" ");
+    const entries = month.posts.map((post) => {
+      const ratingLabel = ratingText(post.rating);
+      const day = String(post.date || "").slice(8, 10) || formatDate(post.date);
+      const poster = posterFor(post);
+      return `<li><button class="ledger-entry" type="button" data-id="${post.id}"><span class="ledger-day">${escapeHtml(day)}<small>${escapeHtml(shortWeekday(post.date))}</small></span><span class="ledger-body"><span class="ledger-film">${escapeHtml(movieTitleFor(post))}</span><span class="ledger-title">${escapeHtml(post.title)}</span><span class="ledger-place">${escapeHtml(placeText(post))}</span></span><span class="ledger-rating" aria-label="Note ${ratingLabel} sur 10">${ratingLabel}</span>${poster ? `<img class="ledger-thumb" src="${escapeHtml(poster)}" alt="" />` : ""}</button></li>`;
+    }).join("");
+    return `<section class="ledger-month"><h3 class="ledger-month-label"><span>${escapeHtml(monthName)}</span><small>${escapeHtml(year)}</small></h3><ol class="ledger-entries">${entries}</ol></section>`;
   }).join("");
-  if (append) postsList.insertAdjacentHTML("beforeend", markup); else postsList.innerHTML = markup;
-  postsList.querySelectorAll(".diary-row").forEach((row) => row.addEventListener("click", (event) => { const post = posts.find((item) => item.id === Number(row.dataset.id)); if (post) openModal(post, true, event.currentTarget); }));
-  observeReveals(postsList);
+  postsList.innerHTML = markup;
+  const entries = [...postsList.querySelectorAll(".ledger-entry")];
+  const postFor = (entry) => posts.find((item) => item.id === Number(entry.dataset.id));
+  entries.forEach((entry) => {
+    entry.addEventListener("click", (event) => { const post = postFor(entry); if (post) openModal(post, true, event.currentTarget); });
+    const preview = () => { const post = postFor(entry); if (post) showLedgerPreview(post, entry); };
+    entry.addEventListener("mouseenter", preview);
+    entry.addEventListener("focus", preview);
+  });
+  if (entries[0]) showLedgerPreview(postFor(entries[0]), entries[0]);
+}
+
+const ledgerPreviewImage = document.getElementById("ledger-preview-image");
+const ledgerPreviewCaption = document.getElementById("ledger-preview-caption");
+function showLedgerPreview(post, entry) {
+  if (!post || !ledgerPreviewImage || !ledgerPreviewCaption) return;
+  postsList.querySelectorAll(".ledger-entry.is-active").forEach((item) => item.classList.remove("is-active"));
+  entry?.classList.add("is-active");
+  const poster = posterFor(post);
+  ledgerPreviewImage.hidden = !poster;
+  if (poster) ledgerPreviewImage.src = poster;
+  ledgerPreviewCaption.innerHTML = `<span class="ledger-preview-film">${escapeHtml(movieTitleFor(post))}</span><span class="ledger-preview-title">${escapeHtml(post.title)}</span><span class="ledger-preview-meta">Vu le ${escapeHtml(longDate(post.date))}${placeText(post) ? ` · ${escapeHtml(placeText(post))}` : ""}</span><span class="ledger-preview-rating">${ratingText(post.rating)}<small>/10</small></span>`;
 }
 function renderWatched(items, append = false) {
   const mergedItems = append ? [...watchedItems, ...items] : items;
   watchedItems = mergedItems;
   const sentinel = hasMoreWatched ? '<div class="watched-sentinel" aria-hidden="true"></div>' : "";
   watchedList.innerHTML = (mergedItems.length ? mergedItems.map((item, index) => {
-    const score = Number(item.rating);
-    const scoreLabel = Number.isFinite(score) ? score.toFixed(1) : "--";
+    const scoreLabel = ratingText(item.rating);
     const rating = item.rating !== null && item.rating !== undefined
-      ? `<span class="recent-watch-rating" style="--rating-rgb: ${ratingTone(score)}" aria-label="Note ${scoreLabel} sur 10">${scoreLabel}</span>`
+      ? `<span class="brief-rating" aria-label="Note ${scoreLabel} sur 10">${scoreLabel}</span>`
       : "";
-    return `<article class="recent-watch-row"><div class="recent-watch-copy"><strong>${escapeHtml(movieTitleFor(item))}${item.rewatch ? ' <em>revu</em>' : ""}</strong><div class="recent-watch-meta"><span class="recent-watch-date">${escapeHtml(formatDate(item.date))}</span><span class="recent-watch-venue">${venueButton(item.venue) || "visionnage"}</span>${rating}</div>${item.note ? `<p class="recent-watch-note"><small>note rapide</small>${escapeHtml(item.note)}</p>` : ""}</div>${posterFor(item) ? `<button class="poster-button recent-watch-poster-button" type="button" data-watched-index="${index}" aria-label="Voir les détails du film"><img class="recent-watch-poster" src="${escapeHtml(posterFor(item))}" alt="" /></button>` : ""}</article>`;
+    const title = movieTitleFor(item);
+    return `<article class="brief">${posterFor(item) ? `<button class="poster-button brief-art" type="button" data-watched-index="${index}" aria-label="Voir les détails de ${escapeHtml(title)}"><img src="${escapeHtml(posterFor(item))}" alt="" /></button>` : ""}<h3 class="brief-title">${escapeHtml(title)}${item.rewatch ? ' <em>revu</em>' : ""}</h3><p class="brief-meta"><span>${escapeHtml(shortDate(item.date))}</span><span>${venueButton(item.venue) || "visionnage"}</span>${rating}</p>${item.note ? `<p class="brief-note">${escapeHtml(item.note)}</p>` : ""}</article>`;
   }).join("") : '<p class="empty-state">Aucun visionnage sans critique.</p>') + sentinel;
-  watchedList.querySelectorAll(".recent-watch-poster-button").forEach((button) => button.addEventListener("click", (event) => openFilmModal(mergedItems[Number(button.dataset.watchedIndex)].film, event.currentTarget)));
+  watchedList.querySelectorAll(".brief-art").forEach((button) => button.addEventListener("click", (event) => openFilmModal(mergedItems[Number(button.dataset.watchedIndex)].film, event.currentTarget)));
   observeReveals(watchedList);
   if (watchedObserver) watchedObserver.disconnect();
   const watchedSentinel = watchedList.querySelector(".watched-sentinel");

@@ -4,72 +4,130 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>my-cinematek</title>
-    <meta name="description" content="Journal personnel de films vus au cinéma ou chez moi." />
-    <meta name="color-scheme" content="dark" />
+    <title>my-cinematek — revue personnelle de cinéma</title>
+    <meta name="description" content="Revue personnelle de cinéma : critiques, séances et films vus sans critique, au fil des jours." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F1ECE2" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-        href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0,1&family=Libre+Franklin:ital,wght@0,400;0,500;0,600;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,200;0,8..60,300;0,8..60,400;0,8..60,600;1,8..60,200;1,8..60,300;1,8..60,400&display=swap"
         rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20261116-density-02" />
+    <link rel="stylesheet" href="styles.css?v=20261229-revue-03" />
+    <script>
+        (() => {
+            let theme;
+            try { theme = localStorage.getItem("my-cinematek-theme"); } catch (_) {}
+            const dark = theme ? theme === "dark" : window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+            document.documentElement.dataset.theme = dark ? "dark" : "light";
+            document.documentElement.classList.add("js");
+        })();
+    </script>
 </head>
 
 <body>
-    <main id="top" class="journal">
-        <header class="topbar">
-            <a href="#top" class="brand">my-cinematek<span>®</span></a>
-            <div class="language title-language-toggle" role="group" aria-label="Langue des titres">
-                <button type="button" data-title-language="fr" aria-pressed="true">VF</button>
-                <span aria-hidden="true">/</span>
-                <button type="button" data-title-language="original" aria-pressed="false">VO</button>
+    <div id="top" class="revue">
+        <header class="masthead">
+            <p class="folio">
+                <span>Revue personnelle de cinéma</span>
+                <span id="edition">Édition courante</span>
+                <span>Critiques &amp; séances</span>
+            </p>
+            <h1 class="nameplate"><em>my-</em>cinematek</h1>
+            <div class="masthead-base">
+                <p class="tagline"><em>Après le générique.</em> Ce qui reste d&apos;un film une fois la salle rallumée&nbsp;: des critiques, des séances, des souvenirs.</p>
+                <nav id="sommaire" class="sommaire" aria-label="Sommaire">
+                    <p class="sommaire-label">Sommaire</p>
+                    <ol>
+                        <li><a href="#une"><span class="sommaire-num">I</span><span class="sommaire-name">À la une</span><span class="sommaire-hint">La dernière critique</span></a></li>
+                        <li><a href="#journal"><span class="sommaire-num">II</span><span class="sommaire-name">Le journal</span><span class="sommaire-hint">Les critiques, mois par mois</span></a></li>
+                        <li><a href="#bref"><span class="sommaire-num">III</span><span class="sommaire-name">En bref</span><span class="sommaire-hint">Vus sans critique</span></a></li>
+                        <li><a href="#colophon"><span class="sommaire-num">IV</span><span class="sommaire-name">Colophon</span><span class="sommaire-hint">À propos</span></a></li>
+                    </ol>
+                </nav>
             </div>
-            <a class="top-link" href="#critiques">Le journal <span aria-hidden="true">↓</span></a>
         </header>
 
-        <section class="opening" aria-labelledby="opening-title">
-            <p class="opening-kicker"><span>1 / carnet de cinéma</span></p>
-            <h1 id="opening-title" class="masthead-word">Après le<br class="desktop-break" /> <em>générique.</em></h1>
-            <article id="featured-review" class="feature" aria-label="Dernière critique" aria-live="polite"></article>
-            <div class="opening-foot">
-                <span>Films vus au cinéma ou chez moi</span>
-                <a href="#critiques">Défiler pour lire ↓</a>
-            </div>
-        </section>
-
-        <section id="critiques" class="archive" aria-labelledby="archive-title">
-            <div class="section-intro">
-                <div>
-                    <p class="eyebrow"><i aria-hidden="true"></i> 2 / mon journal</p>
-                    <h2 id="archive-title">Critiques</h2>
-                </div>
-                <p class="section-note">Des séances, des films, des souvenirs.<br />Classés au fil des jours.</p>
-            </div>
-            <div id="posts-list" class="post-list" aria-live="polite"></div>
-            <nav id="critic-pagination" class="pagination" aria-label="Pagination" hidden>
-                <button id="previous-posts" type="button" disabled>← Précédentes</button>
-                <strong id="posts-page-label">Page 1</strong>
-                <button id="next-posts" type="button" disabled>Suivantes →</button>
+        <div class="running-head">
+            <a class="running-brand" href="#top"><em>my-</em>cinematek</a>
+            <nav class="running-nav" aria-label="Sections">
+                <a href="#une">À la une</a>
+                <a href="#journal">Journal</a>
+                <a href="#bref">En bref</a>
             </nav>
-        </section>
-
-        <section class="recent" aria-labelledby="recent-title">
-            <div class="section-intro">
-                <div>
-                    <p class="eyebrow"><i aria-hidden="true"></i> 3 / vus récemment</p>
-                    <h2 id="recent-title">Sans critique</h2>
-                </div>
-                <p class="section-note">Des films gardés en mémoire,<br />sans critique complète.</p>
+            <div class="title-language-toggle" role="group" aria-label="Langue des titres">
+                <span class="toggle-label">Titres</span>
+                <button type="button" data-title-language="fr" aria-pressed="true">VF</button>
+                <button type="button" data-title-language="original" aria-pressed="false">VO</button>
             </div>
-            <div id="watched-list" class="watch-grid"></div>
-        </section>
+            <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Passer en thème sombre">
+                <span class="theme-toggle-mark" aria-hidden="true"></span>
+                <span class="theme-toggle-label">Nuit</span>
+            </button>
+        </div>
 
-        <footer class="footer">
-            <a class="footer-brand" href="#top">my-cinematek</a>
-            <p>Journal personnel de films vus au cinéma ou chez moi.</p>
-            <a class="back-top" href="#top">Retour en haut ↑</a>
+        <main>
+            <section id="une" class="une" aria-label="À la une">
+                <article id="featured-review" class="une-story" aria-label="Dernière critique" aria-live="polite"></article>
+            </section>
+
+            <section id="journal" class="journal" aria-labelledby="journal-title">
+                <header class="section-head">
+                    <span class="section-num" aria-hidden="true">II</span>
+                    <h2 id="journal-title">Le journal</h2>
+                    <p>Les critiques, dans l&apos;ordre des séances, mois après mois.</p>
+                </header>
+                <div class="ledger">
+                    <div id="posts-list" class="ledger-list" aria-live="polite"></div>
+                    <aside class="ledger-preview" aria-hidden="true">
+                        <figure>
+                            <img id="ledger-preview-image" alt="" hidden />
+                            <figcaption id="ledger-preview-caption"></figcaption>
+                        </figure>
+                    </aside>
+                </div>
+                <nav id="critic-pagination" class="pagination" aria-label="Pagination" hidden>
+                    <button id="previous-posts" type="button" disabled>← Plus récentes</button>
+                    <strong id="posts-page-label">Page 1</strong>
+                    <button id="next-posts" type="button" disabled>Plus anciennes →</button>
+                </nav>
+            </section>
+
+            <section id="bref" class="bref" aria-labelledby="bref-title">
+                <div class="bref-inner">
+                    <header class="section-head">
+                        <span class="section-num" aria-hidden="true">III</span>
+                        <h2 id="bref-title">En bref</h2>
+                        <p>Films vus sans critique&nbsp;: quelques notes prises en marge.</p>
+                    </header>
+                    <div id="watched-list" class="bref-columns"></div>
+                </div>
+            </section>
+        </main>
+
+        <footer id="colophon" class="colophon">
+            <div class="colophon-grid">
+                <div class="colophon-about">
+                    <p class="colophon-label"><span aria-hidden="true">IV</span> Colophon</p>
+                    <p><em>my-cinematek</em> est un carnet personnel&nbsp;: des films vus au cinéma ou chez moi, écrits après la séance, sans autre ambition que de s&apos;en souvenir.</p>
+                </div>
+                <nav class="colophon-nav" aria-label="Pied de page">
+                    <p class="colophon-label">Rubriques</p>
+                    <a href="#une">À la une</a>
+                    <a href="#journal">Le journal</a>
+                    <a href="#bref">En bref</a>
+                </nav>
+                <div class="colophon-type">
+                    <p class="colophon-label">Composition</p>
+                    <p>Titres et textes en Source Serif&nbsp;4, interface en Instrument Sans.</p>
+                </div>
+            </div>
+            <div class="colophon-end">
+                <p class="colophon-fin">Fin.</p>
+                <a class="back-top" href="#top">Retour à la couverture ↑</a>
+            </div>
         </footer>
-    </main>
+    </div>
 
     <div id="critic-modal" class="critic-modal" hidden>
         <div class="critic-modal-backdrop" data-close-modal></div>
@@ -89,7 +147,11 @@
         </article>
     </div>
 
-    <script src="public.js?v=20261112-revamp-03"></script>
+    <script>
+        document.getElementById("edition").textContent = "Édition de " + new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date());
+    </script>
+    <script src="public.js?v=20261229-revue-03"></script>
+    <script src="theme.js?v=20261229-revue-03"></script>
 </body>
 
 </html>
