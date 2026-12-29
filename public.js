@@ -440,7 +440,7 @@ async function renderStoryCanvas(post, customText = "") {
     ["Genres", (Array.isArray(film.genres) ? film.genres.join(", ") : film.genres) || "—"],
   ];
   meta.forEach(([label, value], index) => {
-    const rowY = ficheTop + 40 + index * 62;
+    const rowY = ficheTop + 40 + index * 96;
     context.fillStyle = palette.muted;
     context.font = `600 15px ${sans}`;
     drawLetterSpacingText(context, label.toUpperCase(), rightX, rowY, 2);
@@ -448,15 +448,11 @@ async function renderStoryCanvas(post, customText = "") {
     context.font = `400 22px ${serif}`;
     drawStoryText(context, String(value), rightX, rowY + 30, rightW, 26, 1);
   });
-  hairline(ficheTop + 230, rightX, rightW);
+  hairline(ficheTop + 330, rightX, rightW);
 
-  kicker("EXTRAIT DE LA CRITIQUE", rightX, ficheTop + 268);
-  context.fillStyle = palette.ink;
-  context.font = `300 23px ${serif}`;
-  drawStoryText(context, storyPlainText(post.body, 190), rightX, ficheTop + 308, rightW, 30, 5);
   context.fillStyle = palette.brick;
   context.font = `600 18px ${sans}`;
-  context.fillText("Lire la suite →", rightX, ficheTop + 480);
+  context.fillText("Lire la suite →", rightX, ficheTop + 385);
 
   /* Pull quote: the author's personal line, or the review conclusion. */
   const quoteTop = bodyTop + 780;
