@@ -972,6 +972,13 @@ ol {
     border-bottom-color: var(--brick);
 }
 
+/* Very narrow phones: give the running head room for brand + VF/VO + theme. */
+@media (max-width: 420px) {
+    .running-head {
+        gap: 0.85rem;
+    }
+}
+
 /* ==========================================================================
    Wider screens — homepage
    ========================================================================== */
