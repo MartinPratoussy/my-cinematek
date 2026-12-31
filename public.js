@@ -835,7 +835,7 @@ function renderDiary(posts) {
       return `<article class="review-card ${side} review-card--v${index % 3}" data-id="${post.id}" role="button" tabindex="0" aria-label="${escapeHtml(`${post.title} — critique de ${title}`)}">
         <figure class="review-card-art"><span class="review-card-frame">${posterArtMarkup(post, "review-card-noart")}</span><span class="review-card-rating" aria-label="Note ${ratingLabel} sur 10">${ratingLabel}<small>/10</small></span></figure>
         <header class="review-card-head"><span class="review-card-kicker">Critique <span>· ${escapeHtml(longWeekdayDate(post.date))}</span></span><h3 class="review-card-title">${escapeHtml(post.title)}</h3><p class="review-card-film">${escapeHtml(title)}${film.year ? `<span>${escapeHtml(film.year)}</span>` : ""}</p></header>
-        <div class="review-card-copy"><p class="review-card-excerpt">${escapeHtml(truncateText(spoilerPreviewText(post.body), 340))}</p><p class="review-card-foot"><span>${escapeHtml(placeText(post))}</span><span class="review-card-read">Lire la critique <span aria-hidden="true">→</span></span></p></div>
+        <div class="review-card-copy"><p class="review-card-excerpt">${escapeHtml(truncateText(spoilerPreviewText(post.body), 620))}</p><p class="review-card-foot"><span>${escapeHtml(placeText(post))}</span><span class="review-card-read">Lire la critique <span aria-hidden="true">→</span></span></p></div>
       </article>`;
     }).join("");
   }).join("");

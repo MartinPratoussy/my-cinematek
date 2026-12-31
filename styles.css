@@ -905,10 +905,10 @@ ol {
     }
 
     .review-card {
-        --art: 12.5rem;
+        --art: 14rem;
         --drop: 2.5rem;
-        --shift: 4rem;
-        grid-template-columns: var(--art) minmax(0, 46rem) minmax(0, 1fr);
+        --shift: 3rem;
+        grid-template-columns: var(--art) minmax(0, 1fr);
         margin-bottom: 3.5rem;
     }
 
@@ -918,12 +918,12 @@ ol {
 
     .review-card--v1 {
         --drop: 4.75rem;
-        --shift: 1.5rem;
+        --shift: 1.25rem;
     }
 
     .review-card--v2 {
         --drop: 1.25rem;
-        --shift: 6.5rem;
+        --shift: 5rem;
     }
 
     .journal-month + .review-card {
@@ -952,17 +952,21 @@ ol {
     .review-card-copy {
         grid-column: 2;
         grid-row: 2;
-        max-width: 34rem;
         margin: 0.25rem 0 0 var(--shift);
         padding-left: 1.25rem;
     }
 
     .review-card--right {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 46rem) var(--art);
+        grid-template-columns: minmax(0, 1fr) var(--art);
     }
 
     .review-card--right .review-card-art {
-        grid-column: 3;
+        grid-column: 2;
+    }
+
+    .review-card--right .review-card-head,
+    .review-card--right .review-card-copy {
+        grid-column: 1;
     }
 
     .review-card--right .review-card-rating {
@@ -976,7 +980,6 @@ ol {
     }
 
     .review-card--right .review-card-copy {
-        justify-self: end;
         margin: 0.25rem var(--shift) 0 0;
         padding: 0 1.25rem 0 0;
         border-right: 1px solid var(--brick);
@@ -990,6 +993,17 @@ ol {
     .review-card--right .review-card-read {
         margin-right: auto;
         margin-left: 0;
+    }
+}
+
+/* Wide screens: the excerpt runs in two newspaper columns across the card. */
+@media (min-width: 1000px) {
+    .review-card-excerpt {
+        display: block;
+        columns: 2;
+        column-gap: 2rem;
+        column-rule: 1px solid var(--rule);
+        -webkit-line-clamp: unset;
     }
 }
 
