@@ -998,8 +998,8 @@ ol {
 }
 
 /* ==========================================================================
-   En bref — a horizontal strip of tickets, small tilted posters clipped on
-   top, notes overlapping their edge. Fixed height: the page never grows.
+   En bref — a horizontal strip of posters, each carrying a text box over its
+   lower edge. Fixed height: the page never grows.
    ========================================================================== */
 
 .bref {
@@ -1010,13 +1010,13 @@ ol {
 
 .bref-strip {
     display: grid;
-    grid-auto-columns: 16.5rem;
+    grid-auto-columns: 11.5rem;
     grid-auto-flow: column;
     align-items: start;
-    gap: 1rem;
+    gap: 1.25rem;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    padding: 3.25rem 0 2rem;
+    padding: 2.25rem 0.6rem 2rem 0;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
 }
@@ -1040,35 +1040,14 @@ ol {
 }
 
 .ticket {
-    --drop: 0rem;
-    --tilt: -2.5deg;
     position: relative;
-    display: grid;
-    grid-template-columns: 5rem minmax(0, 1fr);
-    column-gap: 1rem;
-    margin-top: var(--drop);
-    padding: 0 1.1rem 1.1rem;
-    background: var(--paper);
     scroll-snap-align: start;
 }
 
-.ticket:nth-child(3n + 2) {
-    --drop: 1.75rem;
-    --tilt: 2deg;
-}
-
-.ticket:nth-child(3n) {
-    --drop: 0.75rem;
-    --tilt: -1deg;
-}
-
 .ticket-art {
-    grid-column: 1;
-    grid-row: 1 / 3;
-    align-self: start;
-    margin-top: -2.25rem;
-    box-shadow: 0 10px 22px rgb(0 0 0 / 0.22);
-    transform: rotate(var(--tilt));
+    display: block;
+    width: 100%;
+    box-shadow: 0 10px 24px rgb(0 0 0 / 0.2);
 }
 
 .ticket-art img,
@@ -1082,19 +1061,37 @@ ol {
 .ticket-noart {
     display: flex;
     align-items: flex-end;
-    padding: 0.45rem;
+    padding: 0.8rem 0.8rem 5rem;
     background: var(--ink);
     color: var(--paper);
-    font-size: 0.7rem;
+    font-size: 1rem;
     font-style: italic;
     line-height: 1.1;
     text-align: left;
 }
 
-.ticket-top {
-    grid-column: 2;
-    min-height: 4.6rem;
-    padding-top: 0.85rem;
+.ticket-rating {
+    position: absolute;
+    top: 1rem;
+    right: -0.6rem;
+    padding: 0.3rem 0.55rem;
+    background: var(--paper);
+    font-size: 1.35rem;
+    font-weight: 200;
+    font-variant-numeric: lining-nums;
+    line-height: 1;
+}
+
+/* The text box rests on the lower edge of the poster and grows with the note. */
+.ticket-box {
+    position: relative;
+    margin: -4.5rem -0.6rem 0 1.25rem;
+    padding: 0.8rem 0.95rem 0.9rem;
+    background: var(--paper);
+}
+
+.ticket:nth-child(even) .ticket-box {
+    margin: -3.5rem 1.25rem 0 -0.6rem;
 }
 
 .ticket-title {
@@ -1112,37 +1109,29 @@ ol {
 }
 
 .ticket-meta {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-top: 0.3rem;
+    margin-top: 0.25rem;
     color: var(--ink-muted);
     font-family: var(--font-sans);
     font-size: 0.7rem;
 }
 
-.ticket-rating {
-    color: var(--ink);
-    font-family: var(--font-serif);
-    font-size: 1.25rem;
-    font-style: italic;
-}
-
 .ticket-note {
-    position: relative;
-    z-index: 1;
-    grid-column: 1 / -1;
-    margin: 0.7rem -1.6rem 0 2.75rem;
-    padding: 0.6rem 0.85rem 0.7rem;
-    background: var(--paper);
+    margin-top: 0.55rem;
+    padding-top: 0.5rem;
     border-top: 1px solid var(--brick);
-    box-shadow: 0 6px 16px rgb(0 0 0 / 0.08);
     color: var(--ink-soft);
     font-size: 0.875rem;
     font-style: italic;
     line-height: 1.45;
     hyphens: auto;
+}
+
+.ticket-note.is-fiche {
+    border-top-color: var(--rule);
+    color: var(--ink-muted);
+    font-family: var(--font-sans);
+    font-size: 0.72rem;
+    font-style: normal;
 }
 
 .bref-nav {
@@ -1183,8 +1172,8 @@ ol {
 
 @media (min-width: 760px) {
     .bref-strip {
-        grid-auto-columns: 17.5rem;
-        gap: 1.5rem;
+        grid-auto-columns: 13rem;
+        gap: 1.75rem;
     }
 }
 
@@ -2013,7 +2002,7 @@ body,
 
     .ticket-art:hover {
         box-shadow: 0 14px 28px rgb(0 0 0 / 0.28);
-        transform: rotate(0deg) translateY(-4px);
+        transform: translateY(-4px);
     }
 
     .une-read span {

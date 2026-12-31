@@ -859,10 +859,15 @@ function renderWatched(items, append = false) {
   watchedList.innerHTML = mergedItems.length ? mergedItems.map((item, index) => {
     const scoreLabel = ratingText(item.rating);
     const title = movieTitleFor(item);
+    const film = item.film || {};
     const rating = item.rating !== null && item.rating !== undefined
       ? `<span class="ticket-rating" aria-label="Note ${scoreLabel} sur 10">${scoreLabel}</span>`
       : "";
-    return `<article class="ticket"><button class="poster-button ticket-art" type="button" data-watched-index="${index}" aria-label="Voir les détails de ${escapeHtml(title)}">${posterArtMarkup(item, "ticket-noart")}</button><div class="ticket-top"><h3 class="ticket-title">${escapeHtml(title)}${item.rewatch ? "<em>revu</em>" : ""}</h3><p class="ticket-meta"><span>${escapeHtml(shortDate(item.date))} · ${venueButton(item.venue) || "visionnage"}</span>${rating}</p></div>${item.note ? `<p class="ticket-note">${escapeHtml(item.note)}</p>` : ""}</article>`;
+    const fiche = [film.director, film.year].filter(Boolean).join(", ");
+    const note = item.note
+      ? `<p class="ticket-note">${escapeHtml(item.note)}</p>`
+      : fiche ? `<p class="ticket-note is-fiche">${escapeHtml(fiche)}</p>` : "";
+    return `<article class="ticket"><button class="poster-button ticket-art" type="button" data-watched-index="${index}" aria-label="Voir les détails de ${escapeHtml(title)}">${posterArtMarkup(item, "ticket-noart")}</button>${rating}<div class="ticket-box"><h3 class="ticket-title">${escapeHtml(title)}${item.rewatch ? "<em>revu</em>" : ""}</h3><p class="ticket-meta">${escapeHtml(shortDate(item.date))} · ${venueButton(item.venue) || "visionnage"}</p>${note}</div></article>`;
   }).join("") : '<p class="empty-state">Aucun visionnage sans critique.</p>';
   watchedList.scrollLeft = scrollLeft;
   bindPosterFallbacks(watchedList);
