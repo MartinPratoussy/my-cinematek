@@ -673,8 +673,8 @@ ol {
 }
 
 /* ==========================================================================
-   Le journal — every critique at the same weight, poster and copy staggered
-   from side to side, with headline boxes overlapping the poster edge.
+   Le journal — every critique at the same weight, poster on the left, copy
+   staggered, with headline boxes overlapping the poster edge.
    ========================================================================== */
 
 .journal {
@@ -890,18 +890,12 @@ ol {
     border-bottom-color: var(--brick);
 }
 
-/* Poster alternates sides; three offset patterns keep the copy off one axis. */
+/* Three offset patterns keep the copy off one axis. */
 @media (min-width: 760px) {
     .journal-month {
         margin: 3.5rem 0 -2.6rem;
         padding: 0 0.75rem 0 0;
         font-size: clamp(2.5rem, 4.5vw, 3.75rem);
-    }
-
-    .journal-month.is-right {
-        flex-direction: row-reverse;
-        margin-left: auto;
-        padding: 0 0 0 0.75rem;
     }
 
     .review-card {
@@ -910,10 +904,6 @@ ol {
         --shift: 3rem;
         grid-template-columns: var(--art) minmax(0, 1fr);
         margin-bottom: 3.5rem;
-    }
-
-    .review-card + .review-card {
-        margin-top: -1.5rem;
     }
 
     .review-card--v1 {
@@ -954,45 +944,6 @@ ol {
         grid-row: 2;
         margin: 0.25rem 0 0 var(--shift);
         padding-left: 1.25rem;
-    }
-
-    .review-card--right {
-        grid-template-columns: minmax(0, 1fr) var(--art);
-    }
-
-    .review-card--right .review-card-art {
-        grid-column: 2;
-    }
-
-    .review-card--right .review-card-head,
-    .review-card--right .review-card-copy {
-        grid-column: 1;
-    }
-
-    .review-card--right .review-card-rating {
-        right: -1rem;
-        left: auto;
-    }
-
-    .review-card--right .review-card-head {
-        margin: var(--drop) -3.25rem 0 0;
-        text-align: right;
-    }
-
-    .review-card--right .review-card-copy {
-        margin: 0.25rem var(--shift) 0 0;
-        padding: 0 1.25rem 0 0;
-        border-right: 1px solid var(--brick);
-        border-left: 0;
-    }
-
-    .review-card--right .review-card-foot {
-        flex-direction: row-reverse;
-    }
-
-    .review-card--right .review-card-read {
-        margin-right: auto;
-        margin-left: 0;
     }
 }
 

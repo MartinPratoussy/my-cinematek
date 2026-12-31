@@ -825,14 +825,13 @@ function renderDiary(posts) {
   let cardIndex = 0;
   postsList.innerHTML = months.map((month) => {
     const [monthName = month.label, year = ""] = month.label.split(" ");
-    const label = `<h3 class="journal-month${cardIndex % 2 ? " is-right" : ""}">${escapeHtml(monthName)}<small>${escapeHtml(year)}</small></h3>`;
+    const label = `<h3 class="journal-month">${escapeHtml(monthName)}<small>${escapeHtml(year)}</small></h3>`;
     return label + month.posts.map((post) => {
       const index = cardIndex++;
       const film = post.film || {};
       const title = movieTitleFor(post);
       const ratingLabel = ratingText(post.rating);
-      const side = index % 2 ? "review-card--right" : "review-card--left";
-      return `<article class="review-card ${side} review-card--v${index % 3}" data-id="${post.id}" role="button" tabindex="0" aria-label="${escapeHtml(`${post.title} — critique de ${title}`)}">
+      return `<article class="review-card review-card--v${index % 3}" data-id="${post.id}" role="button" tabindex="0" aria-label="${escapeHtml(`${post.title} — critique de ${title}`)}">
         <figure class="review-card-art"><span class="review-card-frame">${posterArtMarkup(post, "review-card-noart")}</span><span class="review-card-rating" aria-label="Note ${ratingLabel} sur 10">${ratingLabel}<small>/10</small></span></figure>
         <header class="review-card-head"><span class="review-card-kicker">Critique <span>· ${escapeHtml(longWeekdayDate(post.date))}</span></span><h3 class="review-card-title">${escapeHtml(post.title)}</h3><p class="review-card-film">${escapeHtml(title)}${film.year ? `<span>${escapeHtml(film.year)}</span>` : ""}</p></header>
         <div class="review-card-copy"><p class="review-card-excerpt">${escapeHtml(truncateText(spoilerPreviewText(post.body), 620))}</p><p class="review-card-foot"><span>${escapeHtml(placeText(post))}</span><span class="review-card-read">Lire la critique <span aria-hidden="true">→</span></span></p></div>
