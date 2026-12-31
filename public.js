@@ -520,29 +520,9 @@ async function shareCritic(post, button, status, customText = "") {
 }
 
 function setupShare(post, modalContent) {
-  const note = modalContent.querySelector(".share-note");
   const linkButton = modalContent.querySelector(".share-link-button");
   const storyButton = modalContent.querySelector(".share-story-button");
   const status = modalContent.querySelector(".share-status");
-  const preview = modalContent.querySelector(".story-preview-canvas");
-  const storageKey = `my-cinematek-story-note-${post.id}`;
-  let savedNote = "";
-  try { savedNote = localStorage.getItem(storageKey) || ""; } catch (_) {}
-  note.value = savedNote;
-  let previewTimer;
-
-  const updatePreview = () => renderStoryCanvas(post, note.value).then((canvas) => {
-    if (!preview.isConnected) return;
-    const context = preview.getContext("2d");
-    context.clearRect(0, 0, preview.width, preview.height);
-    context.drawImage(canvas, 0, 0, preview.width, preview.height);
-  });
-
-  note.addEventListener("input", () => {
-    try { localStorage.setItem(storageKey, note.value); } catch (_) {}
-    clearTimeout(previewTimer);
-    previewTimer = setTimeout(updatePreview, 120);
-  });
   linkButton.addEventListener("click", async () => {
     try {
       await copyText(criticShareUrl(post));
@@ -551,8 +531,7 @@ function setupShare(post, modalContent) {
       status.textContent = "Le lien n’a pas pu être copié.";
     }
   });
-  storyButton.addEventListener("click", () => shareCritic(post, storyButton, status, note.value));
-  (document.fonts?.ready || Promise.resolve()).then(updatePreview);
+  storyButton.addEventListener("click", () => shareCritic(post, storyButton, status));
 }
 
 function readingBodyMarkup(value, photos = []) {
@@ -624,7 +603,7 @@ function criticMarkup(post) {
   const photos = (post.photos || []).filter((photo) => photo.src);
   const hasSpoilers = /\[spoiler\]/i.test(`${post.body || ""}\n${post.conclusion || ""}`);
   const spoilerControls = hasSpoilers ? `<div class="spoiler-controls"><button class="spoiler-all-toggle" type="button" aria-expanded="false">Afficher tous les spoilers</button></div>` : "";
-  return `<header class="critic-reading-heading"><div class="modal-film-heading">${poster ? `<button class="poster-button" type="button" aria-label="Voir les détails du film"><img class="critic-poster" src="${escapeHtml(poster)}" alt="Affiche de ${escapeHtml(movieTitleFor(post))}" /></button>` : ""}<div class="critic-heading-copy"><p class="eyebrow">la critique</p><h2 id="modal-title">${escapeHtml(post.title || movieTitleFor(post))}</h2><p class="critic-film-title">${escapeHtml(movieTitleFor(post))}${film.year ? ` <span aria-hidden="true">·</span> ${escapeHtml(film.year)}` : ""}</p></div></div></header>${viewingContextMarkup(post)}${spoilerControls}<section class="critic-text"><div class="post-body">${readingBodyMarkup(post.body, photos)}</div></section><section class="critic-conclusion"><div class="critic-conclusion-copy"><p class="eyebrow">conclusion</p><div class="post-body">${readingBodyMarkup(post.conclusion)}</div></div><strong class="rating" aria-label="Note ${ratingLabel} sur 10"><span>${ratingLabel}</span><small>/10</small></strong></section><div class="critic-share"><div class="share-composer"><label class="share-note-label" for="story-note">Ton texte pour la story <span>(facultatif)</span></label><textarea id="story-note" class="share-note" rows="3" maxlength="180" placeholder="Une phrase à garder de la séance…"></textarea><div class="share-composer-actions"><button class="share-button share-link-button" type="button"><span aria-hidden="true">↗</span>Copier le lien</button><button class="share-button share-story-button" type="button"><span aria-hidden="true">↓</span>Partager en story</button></div><span class="share-status" role="status" aria-live="polite"></span></div><figure class="story-preview"><canvas class="story-preview-canvas" width="270" height="480" aria-hidden="true"></canvas><figcaption>Aperçu · 9:16</figcaption></figure></div>`;
+  return `<header class="critic-reading-heading"><div class="modal-film-heading">${poster ? `<button class="poster-button" type="button" aria-label="Voir les détails du film"><img class="critic-poster" src="${escapeHtml(poster)}" alt="Affiche de ${escapeHtml(movieTitleFor(post))}" /></button>` : ""}<div class="critic-heading-copy"><p class="eyebrow">la critique</p><h2 id="modal-title">${escapeHtml(post.title || movieTitleFor(post))}</h2><p class="critic-film-title">${escapeHtml(movieTitleFor(post))}${film.year ? ` <span aria-hidden="true">·</span> ${escapeHtml(film.year)}` : ""}</p></div></div></header>${viewingContextMarkup(post)}${spoilerControls}<section class="critic-text"><div class="post-body">${readingBodyMarkup(post.body, photos)}</div></section><section class="critic-conclusion"><div class="critic-conclusion-copy"><p class="eyebrow">conclusion</p><div class="post-body">${readingBodyMarkup(post.conclusion)}</div></div><strong class="rating" aria-label="Note ${ratingLabel} sur 10"><span>${ratingLabel}</span><small>/10</small></strong></section><div class="critic-share"><div class="share-composer"><div class="share-composer-actions"><button class="share-button share-link-button" type="button"><span aria-hidden="true">↗</span>Copier le lien</button><button class="share-button share-story-button" type="button"><span aria-hidden="true">↓</span>Partager en story</button></div><span class="share-status" role="status" aria-live="polite"></span></div></div>`;
 }
 function bindCriticModal(post) {
   modalContent.querySelector(".poster-button")?.addEventListener("click", (event) => openFilmModal(post.film || { title: post.movieTitle }, event.currentTarget));
