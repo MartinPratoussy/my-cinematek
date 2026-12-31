@@ -13,6 +13,7 @@ import pathlib
 import random
 import sqlite3
 import textwrap
+from xml.sax.saxutils import escape
 
 POSTER_DIR = pathlib.Path(__file__).parent / "demo-posters"
 
@@ -36,7 +37,7 @@ def poster_svg(title, year, palette):
     words = textwrap.wrap(title.upper(), width=12)[:3]
     lines = "".join(
         f'<text x="40" y="{300 + index * 58}" font-family="Georgia,serif" '
-        f'font-size="46" fill="#f4e9db" letter-spacing="-1">{word}</text>'
+        f'font-size="46" fill="#f4e9db" letter-spacing="-1">{escape(word)}</text>'
         for index, word in enumerate(words)
     )
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="500" height="750" viewBox="0 0 500 750">
