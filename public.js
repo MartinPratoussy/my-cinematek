@@ -264,8 +264,12 @@ function criticShareUrl(post) {
   return url.toString();
 }
 
-function drawStoryText(context, text, x, y, maxWidth, lineHeight, maxLines = 4) {
-  const words = String(text || "").split(/\s+/).filter(Boolean);
+function storyFont(context, font) {
+  context.font = font;
+}
+
+function wrapStoryLines(context, text, maxWidth, maxLines = Infinity) {
+  const words = String(text || "").split(/[ \t\r\n]+/).filter(Boolean);
   const lines = [];
   let line = "";
   words.forEach((word) => {
@@ -278,42 +282,35 @@ function drawStoryText(context, text, x, y, maxWidth, lineHeight, maxLines = 4) 
     }
   });
   if (line) lines.push(line);
-  const visible = lines.slice(0, maxLines);
-  visible.forEach((lineText, index) => context.fillText(lineText, x, y + index * lineHeight));
-  return visible;
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, maxLines);
+  let last = kept[maxLines - 1];
+  while (context.measureText(`${last}…`).width > maxWidth && last.includes(" ")) last = last.replace(/\s+\S+$/, "");
+  kept[maxLines - 1] = `${last.replace(/[,;:]$/, "")}…`;
+  return kept;
 }
 
-function storyPlainText(value, maxChars = Infinity) {
-  const clean = String(value || "")
-    .replace(/\[spoiler\][\s\S]*?\[\/spoiler\]/gi, " ")
-    .replace(/\[\/?spoiler\]/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (clean.length <= maxChars) return clean;
-  return `${clean.slice(0, maxChars).replace(/\s+\S*$/, "")}…`;
+/* Largest size at which the text fits in maxLines. */
+function fitStoryLines(context, text, maxWidth, maxLines, sizes, fontFor) {
+  for (const size of sizes) {
+    storyFont(context, fontFor(size));
+    const lines = wrapStoryLines(context, text, maxWidth);
+    if (lines.length <= maxLines) return { size, lines };
+  }
+  const size = sizes[sizes.length - 1];
+  storyFont(context, fontFor(size));
+  return { size, lines: wrapStoryLines(context, text, maxWidth, maxLines) };
 }
 
-function roundedRect(context, x, y, width, height, radius) {
-  const r = Math.min(radius, width / 2, height / 2);
-  context.beginPath();
-  context.moveTo(x + r, y);
-  context.lineTo(x + width - r, y);
-  context.quadraticCurveTo(x + width, y, x + width, y + r);
-  context.lineTo(x + width, y + height - r);
-  context.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-  context.lineTo(x + r, y + height);
-  context.quadraticCurveTo(x, y + height, x, y + height - r);
-  context.lineTo(x, y + r);
-  context.quadraticCurveTo(x, y, x + r, y);
-  context.closePath();
-}
-
-function drawLetterSpacingText(context, text, x, y, spacing) {
-  let cursor = x;
-  Array.from(text).forEach((character) => {
+function drawSpacedText(context, text, x, y, spacing, align = "left") {
+  const characters = Array.from(text);
+  const width = characters.reduce((total, character) => total + context.measureText(character).width + spacing, -spacing);
+  let cursor = align === "right" ? x - width : x;
+  characters.forEach((character) => {
     context.fillText(character, cursor, y);
     cursor += context.measureText(character).width + spacing;
   });
+  return width;
 }
 
 function storyPalette() {
@@ -321,56 +318,6 @@ function storyPalette() {
   return dark
     ? { paper: "#15110e", deep: "#1e1915", ink: "#f1ece2", muted: "#a29b90", brick: "#d47156", rule: "rgba(241, 236, 226, 0.24)" }
     : { paper: "#f1ece2", deep: "#e6dfd0", ink: "#16130f", muted: "#6d665c", brick: "#9a3b26", rule: "rgba(22, 19, 15, 0.22)" };
-}
-
-function drawStoryStars(context, rating, x, y, palette, scaleFactor = 1) {
-  const boundedRating = Math.max(0, Math.min(10, Number(rating) || 0));
-  const halfStarSteps = Math.round(boundedRating);
-  const outerRadius = 23 * scaleFactor;
-  const innerRadius = 10 * scaleFactor;
-  const step = 58 * scaleFactor;
-
-  for (let index = 0; index < 5; index += 1) {
-    const centerX = x + index * step;
-    const centerY = y;
-    const points = [];
-    for (let point = 0; point < 10; point += 1) {
-      const angle = -Math.PI / 2 + point * Math.PI / 5;
-      const radius = point % 2 === 0 ? outerRadius : innerRadius;
-      points.push([centerX + Math.cos(angle) * radius, centerY + Math.sin(angle) * radius]);
-    }
-
-    const tracePath = () => {
-      context.beginPath();
-      points.forEach(([pointX, pointY], pointIndex) => {
-        if (pointIndex === 0) context.moveTo(pointX, pointY);
-        else context.lineTo(pointX, pointY);
-      });
-      context.closePath();
-    };
-
-    tracePath();
-    context.fillStyle = palette.rule;
-    context.fill();
-
-    if (halfStarSteps > index * 2) {
-      context.save();
-      if (halfStarSteps === index * 2 + 1) {
-        context.beginPath();
-        context.rect(centerX - outerRadius, centerY - outerRadius, outerRadius, outerRadius * 2);
-        context.clip();
-      }
-      tracePath();
-      context.fillStyle = palette.brick;
-      context.fill();
-      context.restore();
-    }
-
-    tracePath();
-    context.strokeStyle = palette.brick;
-    context.lineWidth = 2 * scaleFactor;
-    context.stroke();
-  }
 }
 
 function loadStoryPoster(url) {
@@ -383,173 +330,183 @@ function loadStoryPoster(url) {
   });
 }
 
-/* Renders the 9:16 story vignette like a printed review page: masthead,
-   headline, poster column, rating/fiche/extract column and pull quote.
-   Used for both the live preview in the critic modal and the shared PNG. */
-async function renderStoryCanvas(post, customText = "") {
+/* Renders the 9:16 story like the En bref tickets: the poster fills the top,
+   the rating and nameplate sit on its edges, and a paper box carrying the
+   headline and the conclusion quote rests on its lower edge. The bottom band
+   stays free for Instagram's link sticker. */
+async function renderStoryCanvas(post) {
+  const W = 1080;
+  const H = 1920;
+  const M = 80;
   const canvas = document.createElement("canvas");
-  canvas.width = 1080;
-  canvas.height = 1920;
+  canvas.width = W;
+  canvas.height = H;
   const context = canvas.getContext("2d");
   const palette = storyPalette();
-  const sans = "'Instrument Sans', 'Segoe UI', Arial, sans-serif";
+  const dark = document.documentElement.dataset.theme === "dark";
   const serif = "'Source Serif 4', Georgia, serif";
+  const sans = "'Instrument Sans', 'Segoe UI', Arial, sans-serif";
+  const nbsp = "\u00a0";
   const film = post.film || {};
-  const margin = 80;
-  const width = 920;
-  const date = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "long", year: "numeric" }).format(new Date());
-  const ratingValue = Number(post.rating);
-  const ratingLabel = Number.isFinite(ratingValue) ? ratingValue.toFixed(1).replace(".", ",") : "--";
+  const title = movieTitleFor(post);
+  const quote = post.conclusion ? leadingSentences(spoilerPreviewText(post.conclusion), 150) : "";
+  const rating = ratingText(post.rating);
 
-  const hairline = (y, x = margin, w = width) => {
-    context.fillStyle = palette.rule;
-    context.fillRect(x, y, w, 2);
-  };
-  const kicker = (text, x, y) => {
-    context.fillStyle = palette.brick;
-    context.font = `600 18px ${sans}`;
-    drawLetterSpacingText(context, text, x, y, 3);
-  };
-
-  context.fillStyle = palette.paper;
-  context.fillRect(0, 0, canvas.width, canvas.height);
-
-  /* Folio and nameplate. */
-  context.fillStyle = palette.muted;
-  context.font = `600 18px ${sans}`;
-  drawLetterSpacingText(context, "LA REVUE · CINÉMA", margin, 88, 3);
-  context.textAlign = "right";
-  context.fillText(date.toUpperCase(), margin + width, 88);
-  context.textAlign = "left";
-  hairline(108);
-
-  context.textAlign = "center";
-  context.fillStyle = palette.ink;
-  context.font = `200 88px ${serif}`;
-  context.fillText("my-cinematek", 540, 198);
-  context.textAlign = "left";
-  context.fillStyle = palette.ink;
-  context.fillRect(margin, 222, width, 3);
-  context.fillStyle = palette.brick;
-  context.fillRect(margin, 222, 140, 3);
-  hairline(232);
-
-  kicker("À LA UNE · CRITIQUE", margin, 276);
-  context.textAlign = "right";
-  context.fillStyle = palette.muted;
-  context.font = `italic 22px ${serif}`;
-  context.fillText(String(film.year || "2026"), margin + width, 276);
-  context.textAlign = "left";
-
-  /* Cover headline and deck. */
-  let y = 355;
-  context.fillStyle = palette.ink;
-  context.font = `300 78px ${serif}`;
-  const titleLines = drawStoryText(context, movieTitleFor(post), margin, y, width, 82, 2);
-  y += titleLines.length * 82 + 14;
-
-  context.fillStyle = palette.muted;
-  context.font = `italic 300 28px ${serif}`;
-  const deckLines = drawStoryText(context, post.title || "Critique", margin, y, width, 36, 2);
-  y += deckLines.length * 36 + 32;
-  hairline(y);
-  const bodyTop = y + 32;
-
-  /* Two-column composite: poster on the left, review data on the right. */
-  const posterX = margin;
-  const posterY = bodyTop;
-  const posterW = 440;
-  const posterH = 660;
-  const dividerX = 560;
-  const rightX = 600;
-  const rightW = 400;
-
-  context.fillStyle = palette.rule;
-  context.fillRect(dividerX, bodyTop, 2, 740);
-
+  await Promise.all([
+    ...["200 80px", "300 80px", "400 40px", "italic 200 80px", "italic 300 40px", "italic 400 30px"].map((font) => document.fonts?.load(`${font} 'Source Serif 4'`)),
+    ...["500 20px", "600 20px"].map((font) => document.fonts?.load(`${font} 'Instrument Sans'`)),
+  ].map((promise) => Promise.resolve(promise).catch(() => {})));
   const poster = await loadStoryPoster(posterFor(post));
-  context.fillStyle = palette.deep;
-  context.fillRect(posterX, posterY, posterW, posterH);
+
+  const fillRect = (x, y, width, height, color) => {
+    context.fillStyle = color;
+    context.fillRect(x, y, width, height);
+  };
+
+  /* Paper background, then the poster as a full-bleed cover. */
+  fillRect(0, 0, W, H, palette.deep);
+  const posterH = 1420;
   if (poster) {
-    const scale = Math.min((posterW - 28) / poster.width, (posterH - 28) / poster.height);
-    const imageW = poster.width * scale;
-    const imageH = poster.height * scale;
-    context.drawImage(poster, posterX + (posterW - imageW) / 2, posterY + (posterH - imageH) / 2, imageW, imageH);
+    const scale = Math.max(W / poster.width, posterH / poster.height);
+    const width = poster.width * scale;
+    const height = poster.height * scale;
+    context.save();
+    context.beginPath();
+    context.rect(0, 0, W, posterH);
+    context.clip();
+    context.drawImage(poster, (W - width) / 2, (posterH - height) / 2, width, height);
+    context.restore();
   } else {
-    context.fillStyle = palette.ink;
-    context.font = `200 48px ${serif}`;
-    drawStoryText(context, movieTitleFor(post), posterX + 42, posterY + 320, posterW - 84, 56, 3);
-    context.fillStyle = palette.brick;
-    context.font = `600 18px ${sans}`;
-    drawLetterSpacingText(context, "FILM JOURNAL", posterX + 42, posterY + 480, 4);
+    fillRect(0, 0, W, posterH, dark ? "#2a241f" : palette.ink);
+    context.fillStyle = dark ? palette.ink : palette.paper;
+    storyFont(context, `italic 300 88px ${serif}`);
+    wrapStoryLines(context, title, W - 2 * M, 3).forEach((line, index) => context.fillText(line, M, 560 + index * 100));
   }
-  context.strokeStyle = palette.rule;
-  context.lineWidth = 2;
-  context.strokeRect(posterX, posterY, posterW, posterH);
 
-  context.fillStyle = palette.muted;
-  context.font = `600 16px ${sans}`;
-  drawLetterSpacingText(context, `AFFICHE · ${film.year || "FILM"}`, posterX, posterY + posterH + 40, 2);
-
-  const noteTop = bodyTop + 36;
-  kicker("LA NOTE", rightX, noteTop);
+  /* Nameplate on a paper strip from the left edge. */
+  storyFont(context, `italic 200 44px ${serif}`);
+  const myWidth = context.measureText("my-").width;
+  storyFont(context, `200 44px ${serif}`);
+  const nameWidth = myWidth + context.measureText("cinematek").width;
+  fillRect(0, 214, M + nameWidth + 30, 78, palette.paper);
   context.fillStyle = palette.ink;
-  context.font = `200 104px ${serif}`;
-  context.fillText(ratingLabel, rightX, noteTop + 96);
-  const ratingWidth = context.measureText(ratingLabel).width;
+  storyFont(context, `italic 200 44px ${serif}`);
+  context.fillText("my-", M, 268);
+  storyFont(context, `200 44px ${serif}`);
+  context.fillText("cinematek", M + myWidth, 268);
+
+  /* Rating label against the right edge. */
+  storyFont(context, `200 88px ${serif}`);
+  const ratingWidth = context.measureText(rating).width;
+  storyFont(context, `500 26px ${sans}`);
+  const outOfWidth = context.measureText("/10").width;
+  const tagW = ratingWidth + outOfWidth + 6 + 56;
+  fillRect(W - tagW, 330, tagW, 130, palette.paper);
+  context.fillStyle = palette.ink;
+  storyFont(context, `200 88px ${serif}`);
+  context.fillText(rating, W - tagW + 28, 330 + 21 + 76);
   context.fillStyle = palette.muted;
-  context.font = `400 28px ${serif}`;
-  context.fillText("/10", rightX + ratingWidth + 12, noteTop + 96);
-  drawStoryStars(context, post.rating, rightX, noteTop + 142, palette, 0.7);
-  hairline(noteTop + 178, rightX, rightW);
+  storyFont(context, `500 26px ${sans}`);
+  context.fillText("/10", W - tagW + 28 + ratingWidth + 6, 330 + 21 + 76);
 
-  const ficheTop = noteTop + 218;
-  kicker("FICHE DU FILM", rightX, ficheTop);
-  const meta = [
-    ["Réalisation", film.director || "—"],
-    ["Année · durée", [film.year, film.runtime ? `${film.runtime} min` : ""].filter(Boolean).join(" · ") || "—"],
-    ["Genres", (Array.isArray(film.genres) ? film.genres.join(", ") : film.genres) || "—"],
-  ];
-  meta.forEach(([label, value], index) => {
-    const rowY = ficheTop + 40 + index * 108;
-    context.fillStyle = palette.muted;
-    context.font = `600 15px ${sans}`;
-    drawLetterSpacingText(context, label.toUpperCase(), rightX, rowY, 2);
-    context.fillStyle = palette.ink;
-    context.font = `400 22px ${serif}`;
-    drawStoryText(context, String(value), rightX, rowY + 30, rightW, 26, 1);
-  });
+  /* Text box resting on the poster's lower edge. */
+  const boxX = 150;
+  const boxW = W - 40 - boxX;
+  const pad = 48;
+  const inner = boxW - pad * 2;
+  const headline = fitStoryLines(context, post.title || title, inner, 3, [66, 60, 54, 48, 44], (size) => `300 ${size}px ${serif}`);
+  const headlineLH = headline.size * 1.04;
+  storyFont(context, `italic 300 38px ${serif}`);
+  const quoteLines = quote ? wrapStoryLines(context, `«${nbsp}${quote}${nbsp}»`, inner, 4) : [];
+  const quoteLH = 52;
+  const boxH = pad + 20 + 26 + headline.size * 0.92 + (headline.lines.length - 1) * headlineLH + 58
+    + (quoteLines.length ? 30 + 46 + quoteLines.length * quoteLH : 0) + 26 + 30 + pad;
+  const boxY = 1570 - boxH;
 
-  /* Pull quote: the author's personal line, or the review conclusion. */
-  const quoteTop = bodyTop + 780;
-  hairline(quoteTop);
-  const note = String(customText || "").trim().replace(/\s+/g, " ").slice(0, 180);
-  kicker(note ? "MOT DE LA SÉANCE" : "EN CONCLUSION", margin, quoteTop + 42);
+  context.save();
+  context.shadowColor = "rgba(0, 0, 0, 0.22)";
+  context.shadowBlur = 48;
+  context.shadowOffsetY = 18;
+  fillRect(boxX, boxY, boxW, boxH, palette.paper);
+  context.restore();
+
+  let y = boxY + pad + 20;
+  storyFont(context, `600 20px ${sans}`);
   context.fillStyle = palette.brick;
-  context.fillRect(margin, quoteTop + 66, 3, 170);
-  context.fillStyle = palette.ink;
-  context.font = `italic 300 36px ${serif}`;
-  const quote = note ? `« ${note} »` : `« ${storyPlainText(post.conclusion || post.body, 160)} »`;
-  drawStoryText(context, quote, margin + 34, quoteTop + 112, width - 40, 48, 3);
-
-  /* Footer — leaves the lower band free for Instagram's link sticker. */
-  const footerY = quoteTop + 290;
-  hairline(footerY);
-  kicker("MY-CINEMATEK · LIEN DE LA CRITIQUE", margin, footerY + 42);
-  context.textAlign = "right";
+  const kickerWidth = drawSpacedText(context, "CRITIQUE", boxX + pad, y, 3.5);
+  storyFont(context, `500 20px ${sans}`);
   context.fillStyle = palette.muted;
-  context.font = `600 18px ${sans}`;
-  context.fillText("↗", margin + width, footerY + 42);
-  context.textAlign = "left";
+  drawSpacedText(context, ` · ${longDate(post.date)}`.toUpperCase(), boxX + pad + kickerWidth, y, 3.5);
+
+  y += 26 + headline.size * 0.92;
+  context.fillStyle = palette.ink;
+  storyFont(context, `300 ${headline.size}px ${serif}`);
+  headline.lines.forEach((line, index) => context.fillText(line, boxX + pad, y + index * headlineLH));
+
+  y += (headline.lines.length - 1) * headlineLH + 58;
+  storyFont(context, `italic 400 30px ${serif}`);
+  context.fillText(title, boxX + pad, y);
+  if (film.year) {
+    const filmWidth = context.measureText(title).width;
+    storyFont(context, `500 20px ${sans}`);
+    context.fillStyle = palette.muted;
+    drawSpacedText(context, String(film.year), boxX + pad + filmWidth + 14, y, 2);
+  }
+
+  if (quoteLines.length) {
+    y += 30;
+    fillRect(boxX + pad, y, inner, 2, palette.brick);
+    y += 46 + 11;
+    storyFont(context, `italic 300 38px ${serif}`);
+    quoteLines.forEach((line, index) => {
+      const lineY = y + index * quoteLH;
+      let text = line;
+      let cursor = boxX + pad;
+      if (index === 0 && text.startsWith(`«${nbsp}`)) {
+        context.fillStyle = palette.brick;
+        context.fillText(`«${nbsp}`, cursor, lineY);
+        cursor += context.measureText(`«${nbsp}`).width;
+        text = text.slice(2);
+      }
+      const closes = index === quoteLines.length - 1 && text.endsWith(`${nbsp}»`);
+      if (closes) text = text.slice(0, -2);
+      context.fillStyle = palette.ink;
+      context.fillText(text, cursor, lineY);
+      if (closes) {
+        context.fillStyle = palette.brick;
+        context.fillText(`${nbsp}»`, cursor + context.measureText(text).width, lineY);
+      }
+    });
+    y += (quoteLines.length - 1) * quoteLH;
+  }
+
+  y += 26 + 30;
+  storyFont(context, `500 22px ${sans}`);
+  context.fillStyle = palette.muted;
+  context.fillText(placeText(post), boxX + pad, y);
+  storyFont(context, `600 24px ${sans}`);
+  context.fillStyle = palette.ink;
+  const read = "Lire la critique →";
+  const readWidth = context.measureText(read).width;
+  context.fillText(read, boxX + boxW - pad - readWidth, y);
+  fillRect(boxX + boxW - pad - readWidth, y + 10, readWidth, 2, palette.ink);
+
+  /* Footer above the band left free for the link sticker. */
+  fillRect(M, 1660, W - 2 * M, 2, palette.rule);
+  storyFont(context, `600 18px ${sans}`);
+  context.fillStyle = palette.muted;
+  drawSpacedText(context, "MY-CINEMATEK · LIEN DE LA CRITIQUE", M, 1704, 3);
+  drawSpacedText(context, "↓", W - M, 1704, 0, "right");
 
   return canvas;
 }
 
-function createStoryImage(post, customText = "") {
-  return renderStoryCanvas(post, customText).then((canvas) => new Promise((resolve, reject) => {
+function createStoryImage(post) {
+  return renderStoryCanvas(post).then((canvas) => new Promise((resolve, reject) => {
     canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Story image unavailable.")), "image/png");
   }));
 }
+
 
 async function copyText(text) {
   if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text);
@@ -564,12 +521,12 @@ async function copyText(text) {
   field.remove();
 }
 
-async function shareCritic(post, button, status, customText = "") {
+async function shareCritic(post, button, status) {
   button.disabled = true;
   status.textContent = "Préparation de la story…";
   const url = criticShareUrl(post);
   try {
-    const blob = await createStoryImage(post, customText);
+    const blob = await createStoryImage(post);
     await copyText(url);
     const file = new File([blob], "my-cinematek-story.png", { type: "image/png" });
     if (navigator.share && navigator.canShare?.({ files: [file] })) {
