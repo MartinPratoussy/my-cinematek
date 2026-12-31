@@ -729,6 +729,19 @@ function truncateText(value = "", maxLength = 180) {
   const text = String(value).replace(/\s+/g, " ").trim();
   return text.length > maxLength ? `${text.slice(0, maxLength - 1).trim()}…` : text;
 }
+/* Whole sentences that fit in maxLength, never cut mid-sentence. The first
+   sentence is always kept in full, even when it is longer. */
+function leadingSentences(value = "", maxLength = 220) {
+  const text = String(value).replace(/\s+/g, " ").trim();
+  const sentences = text.match(/[^.!?…]+(?:[.!?…]+[»"”)]*|$)/g) || [text];
+  let result = "";
+  for (const sentence of sentences.map((part) => part.trim()).filter(Boolean)) {
+    const candidate = result ? `${result} ${sentence}` : sentence;
+    if (result && candidate.length > maxLength) break;
+    result = candidate;
+  }
+  return result;
+}
 function diaryDateMarkup(value) {
   const match = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return `<span class="diary-date-full">${escapeHtml(formatDate(value))}</span>`;
@@ -773,7 +786,7 @@ function renderFeaturedReview(post) {
   const ratingLabel = ratingText(post.rating);
   const title = movieTitleFor(post);
   const excerpt = truncateText(spoilerPreviewText(post.body), 560);
-  const pull = post.conclusion ? truncateText(spoilerPreviewText(post.conclusion), 150) : "";
+  const pull = post.conclusion ? leadingSentences(spoilerPreviewText(post.conclusion), 150) : "";
   const poster = posterFor(post);
   featuredReview.innerHTML = `
     <p class="une-kicker"><span>À la une</span><span>Critique du ${escapeHtml(longDate(post.date))}</span></p>
