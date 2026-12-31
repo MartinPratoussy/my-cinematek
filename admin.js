@@ -67,6 +67,7 @@ const watchedAdminPageLabel = document.getElementById("watched-admin-page-label"
 const letterboxdUsername = document.getElementById("letterboxd-username");
 const letterboxdSyncButton = document.getElementById("letterboxd-sync");
 const letterboxdStatus = document.getElementById("letterboxd-status");
+const fillPostersButton = document.getElementById("fill-posters");
 
 function renderPresetTags() {
   presetTags.innerHTML = TAG_PRESETS.map((tag) => `<button type="button" class="preset-tag" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join("");
@@ -370,6 +371,24 @@ async function loadWatchedAdmin(page = 0) {
   renderWatchedAdmin(items);
 }
 
+async function fillMissingPosters() {
+  fillPostersButton.disabled = true;
+  letterboxdStatus.textContent = "Recherche des affiches manquantes…";
+  try {
+    const response = await fetch("/api/watched/fill-posters", { method: "POST", headers: { "X-Author-Password": authorSecret } });
+    const payload = await readJson(response);
+    if (!response.ok) throw new Error(payload.error || "La recherche des affiches a échoué.");
+    const found = `${payload.filled} affiche${payload.filled === 1 ? "" : "s"} retrouvée${payload.filled === 1 ? "" : "s"}.`;
+    const left = payload.missing ? ` ${payload.missing} film${payload.missing === 1 ? "" : "s"} sans affiche sur TMDB.` : "";
+    letterboxdStatus.textContent = found + left;
+    loadWatchedAdmin();
+  } catch (error) {
+    letterboxdStatus.textContent = error.message;
+  } finally {
+    fillPostersButton.disabled = false;
+  }
+}
+
 async function syncLetterboxd() {
   const username = letterboxdUsername.value.trim();
   if (!username) {
@@ -386,7 +405,8 @@ async function syncLetterboxd() {
     });
     const payload = await readJson(response);
     if (!response.ok) throw new Error(payload.error || "La synchronisation a échoué.");
-    letterboxdStatus.textContent = `${payload.imported} nouveau${payload.imported === 1 ? "" : "x"} film${payload.imported === 1 ? "" : "s"} importé${payload.imported === 1 ? "" : "s"}. ${payload.skipped} déjà présent${payload.skipped === 1 ? "" : "s"}.`;
+    const filled = payload.postersFilled ? ` ${payload.postersFilled} affiche${payload.postersFilled === 1 ? "" : "s"} retrouvée${payload.postersFilled === 1 ? "" : "s"}.` : "";
+    letterboxdStatus.textContent = `${payload.imported} nouveau${payload.imported === 1 ? "" : "x"} film${payload.imported === 1 ? "" : "s"} importé${payload.imported === 1 ? "" : "s"}. ${payload.skipped} déjà présent${payload.skipped === 1 ? "" : "s"}.${filled}`;
     loadWatchedAdmin();
   } catch (error) {
     letterboxdStatus.textContent = error.message;
@@ -504,6 +524,7 @@ adminPostNext.addEventListener("click", () => {
 });
 watchedFilmSearch.addEventListener("input", () => { clearTimeout(watchedFilmTimer); watchedFilmTimer = setTimeout(searchWatchedFilms, 300); });
 letterboxdSyncButton.addEventListener("click", syncLetterboxd);
+fillPostersButton.addEventListener("click", fillMissingPosters);
 watchedVenueType.addEventListener("change", () => {
   const home = watchedVenueType.value === "home";
   watchedVenueField.classList.toggle("hidden", home);

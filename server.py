@@ -104,15 +104,13 @@ class Database:
         rows = self.query("SELECT id, watched_date, venue, rating, note, rewatch, film, source_url FROM watched_films ORDER BY watched_date DESC LIMIT ? OFFSET ?", (limit, offset), fetch=True)
         return [{"id": row[0], "date": row[1], "venue": json.loads(row[2] or "{}"), "rating": row[3], "note": row[4], "rewatch": bool(row[5]), "film": json.loads(row[6]), "sourceUrl": row[7] or ""} for row in rows]
 
+    def watched_without_poster(self):
+        rows = self.query("SELECT id, watched_date, venue, rating, note, rewatch, film, source_url FROM watched_films", fetch=True)
+        items = [{"id": row[0], "date": row[1], "venue": json.loads(row[2] or "{}"), "rating": row[3], "note": row[4], "rewatch": bool(row[5]), "film": json.loads(row[6] or "{}"), "sourceUrl": row[7] or ""} for row in rows]
+        return [item for item in items if not (item["film"].get("poster") or item["film"].get("posterFr") or item["film"].get("posterOriginal"))]
+
     def watched_source_urls(self):
         return {row[0] for row in self.query("SELECT source_url FROM watched_films WHERE source_url <> ''", fetch=True)}
-
-    def watched_by_source(self, source_url):
-        rows = self.query("SELECT id, watched_date, venue, rating, note, rewatch, film, source_url FROM watched_films WHERE source_url = ?", (source_url,), fetch=True)
-        if not rows:
-            return None
-        row = rows[0]
-        return {"id": row[0], "date": row[1], "venue": json.loads(row[2] or "{}"), "rating": row[3], "note": row[4], "rewatch": bool(row[5]), "film": json.loads(row[6]), "sourceUrl": row[7]}
 
     def watched_film_keys(self):
         watched_rows = self.query("SELECT film FROM watched_films", fetch=True)
@@ -219,6 +217,9 @@ class CinematekHandler(SimpleHTTPRequestHandler):
             if not self.authorized(): return self.send_json({"error": "Author access required."}, 401)
             payload = self.read_json()
             return self.sync_letterboxd(str(payload.get("username", "")).strip())
+        if path == "/api/watched/fill-posters":
+            if not self.authorized(): return self.send_json({"error": "Author access required."}, 401)
+            return self.send_json(self.fill_missing_posters())
         if path == "/api/watched":
             if not self.authorized(): return self.send_json({"error": "Author access required."}, 401)
             return self.send_json({"id": db.insert_watched(self.read_json())}, 201)
@@ -360,27 +361,13 @@ class CinematekHandler(SimpleHTTPRequestHandler):
             tmdb_id = (item.findtext(f"{namespace}tmdbMovieId") or item.findtext("tmdbMovieId") or "").strip()
             film = {"title": title, "year": year, "poster": ""}
             if tmdb_id.isdigit():
+                # Letterboxd gives the TMDB id: fetch that film's posters directly
+                # instead of trusting the first result of a title search.
                 film["id"] = int(tmdb_id)
-                match = self.find_tmdb_film(title, year)
-                if str(match.get("id", "")) == tmdb_id:
-                    film["poster"] = match.get("poster", "")
+                film.update(self.tmdb_posters_for(tmdb_id))
             else:
                 film.update(self.find_tmdb_film(title, year))
             tmdb_id = str(film.get("id") or "")
-            if source_url in known_sources:
-                existing = db.watched_by_source(source_url)
-                if existing:
-                    changed = False
-                    if not existing["film"].get("poster") and film.get("poster"):
-                        existing["film"] = {**existing["film"], **film}
-                        changed = True
-                    if existing["venue"].get("name") == "Letterboxd":
-                        existing["venue"] = {}
-                        changed = True
-                    if changed:
-                        db.update_watched(existing["id"], existing)
-                skipped += 1
-                continue
             if (tmdb_id and tmdb_id in known_film_ids) or normalized_title(title) in known_film_titles:
                 skipped += 1
                 continue
@@ -390,7 +377,39 @@ class CinematekHandler(SimpleHTTPRequestHandler):
                 known_film_ids.add(tmdb_id)
             known_film_titles.add(normalized_title(title))
             imported += 1
-        return self.send_json({"username": username, "imported": imported, "skipped": skipped})
+        posters = self.fill_missing_posters()
+        return self.send_json({"username": username, "imported": imported, "skipped": skipped, "postersFilled": posters["filled"]})
+
+    def tmdb_posters_for(self, movie_id):
+        key = os.environ.get("TMDB_API_KEY")
+        if not key or not str(movie_id).isdigit():
+            return {}
+        film = self.fetch_tmdb_movie(str(movie_id), key, "fr-FR") or {}
+        poster_fr, poster_original = self.fetch_tmdb_posters(str(movie_id), key, film.get("original_language") or "en")
+        if not poster_fr and not poster_original and film.get("poster_path"):
+            poster_fr = f"https://image.tmdb.org/t/p/w500{film['poster_path']}"
+        default_poster = poster_fr or poster_original
+        if not default_poster:
+            return {}
+        return {"poster": default_poster, "posterFr": poster_fr or default_poster, "posterOriginal": poster_original or default_poster}
+
+    def fill_missing_posters(self, limit=40):
+        filled = 0
+        missing = db.watched_without_poster()
+        for item in missing[:limit]:
+            film = item["film"]
+            if str(film.get("id") or "").isdigit():
+                found = self.tmdb_posters_for(film["id"])
+            elif film.get("title"):
+                match = self.find_tmdb_film(film["title"], str(film.get("year") or ""))
+                found = {key: value for key, value in match.items() if value} if match.get("poster") else {}
+            else:
+                found = {}
+            if found.get("poster"):
+                item["film"] = {**film, **found}
+                db.update_watched(item["id"], item)
+                filled += 1
+        return {"filled": filled, "missing": len(missing) - filled}
 
     def find_tmdb_film(self, title, year):
         key = os.environ.get("TMDB_API_KEY")
