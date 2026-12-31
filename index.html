@@ -13,7 +13,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,200;0,8..60,300;0,8..60,400;0,8..60,600;1,8..60,200;1,8..60,300;1,8..60,400&display=swap"
         rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20261229-revue-12" />
+    <link rel="stylesheet" href="styles.css?v=20261231-revue-14" />
     <script>
         (() => {
             let theme;
@@ -27,44 +27,48 @@
 
 <body>
     <div id="top" class="revue">
-        <header class="masthead">
-            <p class="folio">
-                <span>Revue personnelle de cinéma</span>
-                <span id="edition">Édition courante</span>
-                <span>Critiques &amp; séances</span>
-            </p>
-            <h1 class="nameplate"><em>my-</em>cinematek</h1>
-            <div class="masthead-base">
-                <p class="tagline"><em>Après le générique.</em> Ce qui reste d&apos;un film une fois la salle rallumée&nbsp;: des critiques, des analyses, des anecdotes.</p>
-                <nav id="sommaire" class="sommaire" aria-label="Sommaire">
-                    <p class="sommaire-label">Sommaire</p>
-                    <ol>
-                        <li><a href="#une"><span class="sommaire-num">I</span><span class="sommaire-name">À la une</span><span class="sommaire-hint">La dernière critique</span></a></li>
-                        <li><a href="#journal"><span class="sommaire-num">II</span><span class="sommaire-name">Le journal</span><span class="sommaire-hint">Les critiques, mois par mois</span></a></li>
-                        <li><a href="#bref"><span class="sommaire-num">III</span><span class="sommaire-name">En bref</span><span class="sommaire-hint">Vus sans critique</span></a></li>
-                        <li><a href="#colophon"><span class="sommaire-num">IV</span><span class="sommaire-name">Colophon</span><span class="sommaire-hint">À propos</span></a></li>
-                    </ol>
+        <header class="site-header">
+            <div class="running-head">
+                <h1 class="running-title">
+                    <a class="running-brand running-brand-fallback" href="#top"><em>my-</em>cinematek</a>
+                    <button class="running-brand masthead-toggle" type="button" aria-expanded="false" aria-controls="masthead-panel" aria-label="my-cinematek — ouvrir la couverture et le sommaire" hidden><em>my-</em>cinematek <span aria-hidden="true">⌄</span></button>
+                </h1>
+                <nav class="running-nav" aria-label="Sections">
+                    <a href="#une">À la une</a>
+                    <a href="#journal">Journal</a>
+                    <a href="#bref">En bref</a>
                 </nav>
+                <div class="title-language-toggle" role="group" aria-label="Langue des titres">
+                    <span class="toggle-label">Titres</span>
+                    <button type="button" data-title-language="fr" aria-pressed="true">VF</button>
+                    <button type="button" data-title-language="original" aria-pressed="false">VO</button>
+                </div>
+                <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Passer en thème sombre">
+                    <span class="theme-toggle-mark" aria-hidden="true"></span>
+                    <span class="theme-toggle-label">Nuit</span>
+                </button>
+            </div>
+            <div id="masthead-panel" class="masthead">
+                <p class="folio">
+                    <span>Revue personnelle de cinéma</span>
+                    <span id="edition">Édition courante</span>
+                    <span>Critiques &amp; séances</span>
+                </p>
+                <p class="nameplate" aria-hidden="true"><em>my-</em>cinematek</p>
+                <div class="masthead-base">
+                    <p class="tagline"><em>Après le générique.</em> Ce qui reste d&apos;un film une fois la salle rallumée&nbsp;: des critiques, des analyses, des anecdotes.</p>
+                    <nav id="sommaire" class="sommaire" aria-label="Sommaire">
+                        <p class="sommaire-label">Sommaire</p>
+                        <ol>
+                            <li><a href="#une"><span class="sommaire-num">I</span><span class="sommaire-name">À la une</span><span class="sommaire-hint">La dernière critique</span></a></li>
+                            <li><a href="#journal"><span class="sommaire-num">II</span><span class="sommaire-name">Le journal</span><span class="sommaire-hint">Les critiques, mois par mois</span></a></li>
+                            <li><a href="#bref"><span class="sommaire-num">III</span><span class="sommaire-name">En bref</span><span class="sommaire-hint">Vus sans critique</span></a></li>
+                            <li><a href="#colophon"><span class="sommaire-num">IV</span><span class="sommaire-name">Colophon</span><span class="sommaire-hint">À propos</span></a></li>
+                        </ol>
+                    </nav>
+                </div>
             </div>
         </header>
-
-        <div class="running-head">
-            <a class="running-brand" href="#top"><em>my-</em>cinematek</a>
-            <nav class="running-nav" aria-label="Sections">
-                <a href="#une">À la une</a>
-                <a href="#journal">Journal</a>
-                <a href="#bref">En bref</a>
-            </nav>
-            <div class="title-language-toggle" role="group" aria-label="Langue des titres">
-                <span class="toggle-label">Titres</span>
-                <button type="button" data-title-language="fr" aria-pressed="true">VF</button>
-                <button type="button" data-title-language="original" aria-pressed="false">VO</button>
-            </div>
-            <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Passer en thème sombre">
-                <span class="theme-toggle-mark" aria-hidden="true"></span>
-                <span class="theme-toggle-label">Nuit</span>
-            </button>
-        </div>
 
         <main>
             <section id="une" class="une" aria-label="À la une">
@@ -144,7 +148,7 @@
     <script>
         document.getElementById("edition").textContent = "Édition de " + new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date());
     </script>
-    <script src="public.js?v=20261229-revue-10"></script>
+    <script src="public.js?v=20261231-revue-12"></script>
     <script src="theme.js?v=20261229-revue-03"></script>
 </body>
 

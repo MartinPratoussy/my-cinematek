@@ -11,6 +11,74 @@ const filmModalContent = document.getElementById("film-modal-content");
 const featuredReview = document.getElementById("featured-review");
 const titleLanguageButtons = document.querySelectorAll("[data-title-language]");
 
+const siteHeader = document.querySelector(".site-header");
+const mastheadPanel = document.getElementById("masthead-panel");
+const mastheadToggle = document.querySelector(".masthead-toggle");
+const mastheadFallback = document.querySelector(".running-brand-fallback");
+const hoverAvailable = window.matchMedia("(hover: hover) and (pointer: fine)");
+let mastheadPinned = false;
+
+function setMastheadOpen(open) {
+  mastheadPanel.classList.toggle("is-open", open);
+  mastheadPanel.inert = !open;
+  mastheadToggle.setAttribute("aria-expanded", String(open));
+  mastheadToggle.setAttribute("aria-label", `my-cinematek — ${open ? "fermer" : "ouvrir"} la couverture et le sommaire`);
+}
+
+siteHeader.classList.add("is-disclosure");
+setMastheadOpen(false);
+mastheadFallback.hidden = true;
+mastheadToggle.hidden = false;
+
+mastheadToggle.addEventListener("pointerenter", (event) => {
+  if (hoverAvailable.matches && event.pointerType !== "touch") setMastheadOpen(true);
+});
+mastheadToggle.addEventListener("click", () => {
+  mastheadPinned = !mastheadPinned;
+  setMastheadOpen(mastheadPinned);
+});
+siteHeader.addEventListener("pointerleave", () => {
+  if (!mastheadPinned && !mastheadPanel.contains(document.activeElement)) setMastheadOpen(false);
+});
+siteHeader.querySelector(".running-head").addEventListener("pointerover", (event) => {
+  if (event.target.closest(".running-nav, .title-language-toggle, .theme-toggle") && !mastheadPinned && !mastheadPanel.contains(document.activeElement)) {
+    setMastheadOpen(false);
+  }
+});
+siteHeader.querySelector(".running-head").addEventListener("pointerdown", (event) => {
+  if (!mastheadToggle.contains(event.target)) {
+    mastheadPinned = false;
+    setMastheadOpen(false);
+  }
+});
+siteHeader.addEventListener("focusout", (event) => {
+  if (!siteHeader.contains(event.relatedTarget)) {
+    mastheadPinned = false;
+    setMastheadOpen(false);
+  }
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!siteHeader.contains(event.target)) {
+    mastheadPinned = false;
+    setMastheadOpen(false);
+  }
+});
+mastheadPanel.addEventListener("click", (event) => {
+  if (event.target.closest("a")) {
+    mastheadPinned = false;
+    setMastheadOpen(false);
+    mastheadToggle.focus();
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && mastheadPanel.classList.contains("is-open")) {
+    const focusWasInPanel = mastheadPanel.contains(document.activeElement);
+    mastheadPinned = false;
+    setMastheadOpen(false);
+    if (focusWasInPanel) mastheadToggle.focus();
+  }
+});
+
 let watchedItems = [];
 let watchedOffset = 0;
 let watchedLoading = false;

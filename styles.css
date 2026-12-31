@@ -200,6 +200,44 @@ ol {
     padding: 1.25rem var(--frame) 0;
 }
 
+.site-header.is-disclosure {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+}
+
+.is-disclosure .running-head {
+    position: relative;
+    z-index: 1;
+}
+
+.is-disclosure .masthead {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    max-height: calc(100vh - var(--running-head));
+    max-height: calc(100dvh - var(--running-head));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--paper);
+    border-bottom: 1px solid var(--ink);
+    box-shadow: 0 1rem 2rem rgb(0 0 0 / 0.12);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-1rem);
+    transition: opacity 0.32s var(--ease), transform 0.42s var(--ease-out), visibility 0s linear 0.42s;
+}
+
+.is-disclosure .masthead.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
+    transition-delay: 0s;
+}
+
 .folio {
     display: flex;
     justify-content: space-between;
@@ -304,12 +342,9 @@ ol {
     color: var(--brick);
 }
 
-/* Running head — sits under the masthead, then sticks like a page header */
+/* Running head */
 
 .running-head {
-    position: sticky;
-    top: 0;
-    z-index: 30;
     display: flex;
     align-items: center;
     gap: 1.5rem;
@@ -320,13 +355,35 @@ ol {
     font-size: 0.8125rem;
 }
 
-.running-brand {
+.running-title {
     margin-right: auto;
+    line-height: 1;
+}
+
+.running-brand {
     font-family: var(--font-serif);
     font-size: 1.125rem;
     font-weight: 400;
     letter-spacing: -0.02em;
     text-decoration: none;
+}
+
+.masthead-toggle {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.masthead-toggle span {
+    display: inline-block;
+    color: var(--brick);
+    transition: transform var(--speed) var(--ease);
+}
+
+.masthead-toggle[aria-expanded="true"] span {
+    transform: rotate(180deg);
 }
 
 .running-nav {
@@ -1062,6 +1119,14 @@ ol {
     .running-head {
         gap: 0.85rem;
     }
+
+    .toggle-label {
+        display: none;
+    }
+
+    .nameplate {
+        font-size: clamp(2.3rem, 12vw, 3.4rem);
+    }
 }
 
 /* ==========================================================================
@@ -1262,6 +1327,11 @@ ol {
 @media (prefers-reduced-motion: reduce) {
     html {
         scroll-behavior: auto;
+    }
+
+    .masthead-toggle span,
+    .is-disclosure .masthead {
+        transition: none;
     }
 }
 
