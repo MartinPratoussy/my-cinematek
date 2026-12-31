@@ -1,6 +1,6 @@
 /* ==========================================================================
    my-cinematek — « La revue »
-   An independent cinema journal: masthead, cover story, ledger, briefs, colophon.
+   An independent cinema journal: masthead, cover story, journal, briefs, colophon.
    Paper, ink and a little brick red.
    ========================================================================== */
 
@@ -121,14 +121,9 @@ ol {
 .une-foot,
 .une-art figcaption,
 .une-film span,
-.ledger-film,
-.ledger-place,
-.ledger-day small,
-.ledger-month-label small,
 .section-num,
 .section-head p,
 .pagination,
-.brief-meta,
 .colophon-label,
 .back-top,
 .eyebrow,
@@ -147,8 +142,7 @@ ol {
 }
 
 .sommaire-name,
-.une-rating,
-.brief-rating {
+.une-rating {
     font-family: var(--font-serif);
 }
 
@@ -679,7 +673,8 @@ ol {
 }
 
 /* ==========================================================================
-   Le journal — a monthly review grid with every poster on show
+   Le journal — every critique at the same weight, poster and copy staggered
+   from side to side, with headline boxes overlapping the poster edge.
    ========================================================================== */
 
 .journal {
@@ -687,144 +682,315 @@ ol {
 }
 
 .ledger {
-    padding-top: clamp(1.5rem, 3vw, 2.5rem);
+    padding-top: clamp(2rem, 4vw, 3.5rem);
 }
 
 .ledger-list {
     min-width: 0;
 }
 
-.ledger-month {
-    padding-bottom: 2.5rem;
-}
-
-.ledger-month-label {
+.journal-month {
+    position: relative;
+    z-index: 3;
     display: flex;
     align-items: baseline;
     gap: 0.6rem;
-    margin: 0 0 1.25rem;
-    padding-bottom: 0.5rem;
-    border-bottom: 1px solid var(--ink);
+    width: max-content;
+    max-width: 100%;
+    margin: 2.5rem 0 -1.4rem;
+    padding: 0 0.5rem 0 0;
+    background: var(--paper);
     font-family: var(--font-serif);
-    font-size: 1.875rem;
+    font-size: 2.4rem;
     font-style: italic;
-    font-weight: 300;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
+    font-weight: 200;
+    line-height: 1;
+    letter-spacing: -0.03em;
 }
 
-.ledger-month-label small {
+.journal-month:first-child {
+    margin-top: 0;
+}
+
+.journal-month small {
     color: var(--ink-muted);
+    font-family: var(--font-sans);
     font-size: 0.75rem;
     font-style: normal;
     font-weight: 500;
     letter-spacing: 0.12em;
 }
 
-.ledger-entries {
-    /* Put the posters first, even on narrow screens. */
+.review-card {
+    --art: 7.5rem;
+    --drop: 1.5rem;
+    --shift: 0rem;
+    position: relative;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.25rem 0.875rem;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-
-.ledger-entry {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-    width: 100%;
-    padding: 0 0 1rem;
-    border: 0;
-    border-bottom: 1px solid var(--rule);
-    background: none;
-    text-align: left;
+    grid-template-columns: var(--art) minmax(0, 1fr);
+    margin-bottom: 2.75rem;
     cursor: pointer;
 }
 
-.ledger-art {
-    display: block;
-    overflow: hidden;
-    padding: 0.25rem;
-    background: var(--paper-deep);
-    border: 1px solid var(--rule);
+.review-card-art {
+    position: relative;
+    grid-column: 1;
+    grid-row: 1 / 3;
+    align-self: start;
 }
 
-.ledger-thumb {
+.review-card-frame {
+    display: block;
+    overflow: hidden;
+}
+
+.review-card-art img,
+.review-card-art .review-card-noart {
     display: block;
     width: 100%;
     aspect-ratio: 2 / 3;
     object-fit: cover;
 }
 
-.ledger-meta {
+.review-card-noart {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
+    align-items: flex-end;
+    padding: 0.6rem;
+    background: var(--ink);
+    color: var(--paper);
+    font-style: italic;
+    font-size: 0.85rem;
+    line-height: 1.1;
 }
 
-.ledger-day {
+.review-card-rating {
+    position: absolute;
+    bottom: 1rem;
+    left: -0.5rem;
     display: flex;
     align-items: baseline;
-    gap: 0.35rem;
-    font-family: var(--font-serif);
-    font-size: 1.5rem;
+    gap: 0.1rem;
+    padding: 0.35rem 0.6rem 0.3rem;
+    background: var(--paper);
+    font-size: 1.2rem;
     font-weight: 200;
-    font-variant-numeric: lining-nums tabular-nums;
+    font-variant-numeric: lining-nums;
     line-height: 1;
 }
 
-.ledger-day small {
+.review-card-rating small {
     color: var(--ink-muted);
     font-family: var(--font-sans);
-    font-size: 0.625rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-size: 0.65rem;
 }
 
-.ledger-rating {
-    font-family: var(--font-serif);
-    font-size: 1.125rem;
-    font-style: italic;
-    font-variant-numeric: lining-nums;
+.review-card-head {
+    position: relative;
+    z-index: 2;
+    grid-column: 2;
+    grid-row: 1;
+    margin: var(--drop) 0 0 -1.75rem;
+    padding: 0.75rem 0 0.75rem 1rem;
+    background: var(--paper);
 }
 
-.ledger-body {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    min-width: 0;
-    align-self: start;
-}
-
-.ledger-film {
+.review-card-kicker {
+    display: block;
+    margin-bottom: 0.55rem;
+    color: var(--brick);
+    font-family: var(--font-sans);
     font-size: 0.625rem;
     font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    transition: color var(--speed) var(--ease);
 }
 
-.ledger-title {
-    font-family: var(--font-serif);
-    font-size: 1.125rem;
-    font-weight: 400;
-    line-height: 1.25;
-    letter-spacing: -0.01em;
-    text-wrap: pretty;
-}
-
-.ledger-place {
+.review-card-kicker span {
     color: var(--ink-muted);
+    font-weight: 500;
+}
+
+.review-card-title {
+    font-size: 1.35rem;
+    font-weight: 300;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+}
+
+.review-card-film {
+    margin-top: 0.45rem;
+    font-size: 1rem;
+    font-style: italic;
+}
+
+.review-card-film span {
+    margin-left: 0.3rem;
+    color: var(--ink-muted);
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-style: normal;
+    letter-spacing: 0.08em;
+}
+
+.review-card-copy {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin: 1rem 0 0 1.5rem;
+    padding-left: 1rem;
+    border-left: 1px solid var(--brick);
+}
+
+.review-card-excerpt {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--ink-soft);
+    font-size: 0.975rem;
+    line-height: 1.6;
+    hyphens: auto;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+}
+
+.review-card-excerpt::first-letter {
+    float: left;
+    margin: 0.05em 0.12em 0 0;
+    color: var(--ink);
+    font-size: 3.1em;
+    font-weight: 200;
+    line-height: 0.85;
+}
+
+.review-card-foot {
+    display: flex;
+    align-items: baseline;
+    gap: 1.25rem;
+    margin-top: 0.7rem;
+    color: var(--ink-muted);
+    font-family: var(--font-sans);
     font-size: 0.75rem;
 }
 
-.ledger-entry:hover .ledger-film {
+.review-card-read {
+    margin-left: auto;
+    color: var(--ink);
+    font-weight: 600;
+    border-bottom: 1px solid var(--ink);
+    white-space: nowrap;
+}
+
+.review-card:hover .review-card-title {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.12em;
+}
+
+.review-card:hover .review-card-read {
     color: var(--brick);
+    border-bottom-color: var(--brick);
+}
+
+/* Poster alternates sides; three offset patterns keep the copy off one axis. */
+@media (min-width: 760px) {
+    .journal-month {
+        margin: 3.5rem 0 -2.6rem;
+        padding: 0 0.75rem 0 0;
+        font-size: clamp(2.5rem, 4.5vw, 3.75rem);
+    }
+
+    .journal-month.is-right {
+        flex-direction: row-reverse;
+        margin-left: auto;
+        padding: 0 0 0 0.75rem;
+    }
+
+    .review-card {
+        --art: 12.5rem;
+        --drop: 2.5rem;
+        --shift: 4rem;
+        grid-template-columns: var(--art) minmax(0, 46rem) minmax(0, 1fr);
+        margin-bottom: 3.5rem;
+    }
+
+    .review-card + .review-card {
+        margin-top: -1.5rem;
+    }
+
+    .review-card--v1 {
+        --drop: 4.75rem;
+        --shift: 1.5rem;
+    }
+
+    .review-card--v2 {
+        --drop: 1.25rem;
+        --shift: 6.5rem;
+    }
+
+    .journal-month + .review-card {
+        --drop: 3.75rem;
+    }
+
+    .review-card-art {
+        grid-row: 1 / 4;
+    }
+
+    .review-card-rating {
+        bottom: 2.25rem;
+        left: -1rem;
+        font-size: 1.6rem;
+    }
+
+    .review-card-head {
+        margin: var(--drop) 0 0 -3.25rem;
+        padding: 1rem 1.5rem 1.1rem;
+    }
+
+    .review-card-title {
+        font-size: clamp(1.6rem, 2.6vw, 2.25rem);
+    }
+
+    .review-card-copy {
+        grid-column: 2;
+        grid-row: 2;
+        max-width: 34rem;
+        margin: 0.25rem 0 0 var(--shift);
+        padding-left: 1.25rem;
+    }
+
+    .review-card--right {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 46rem) var(--art);
+    }
+
+    .review-card--right .review-card-art {
+        grid-column: 3;
+    }
+
+    .review-card--right .review-card-rating {
+        right: -1rem;
+        left: auto;
+    }
+
+    .review-card--right .review-card-head {
+        margin: var(--drop) -3.25rem 0 0;
+        text-align: right;
+    }
+
+    .review-card--right .review-card-copy {
+        justify-self: end;
+        margin: 0.25rem var(--shift) 0 0;
+        padding: 0 1.25rem 0 0;
+        border-right: 1px solid var(--brick);
+        border-left: 0;
+    }
+
+    .review-card--right .review-card-foot {
+        flex-direction: row-reverse;
+    }
+
+    .review-card--right .review-card-read {
+        margin-right: auto;
+        margin-left: 0;
+    }
 }
 
 /* Pagination */
@@ -867,7 +1033,8 @@ ol {
 }
 
 /* ==========================================================================
-   En bref — briefs set in running columns, on a deeper paper
+   En bref — a horizontal strip of tickets, small tilted posters clipped on
+   top, notes overlapping their edge. Fixed height: the page never grows.
    ========================================================================== */
 
 .bref {
@@ -876,155 +1043,184 @@ ol {
     border-top: 1px solid var(--ink);
 }
 
-.bref-columns {
+.bref-strip {
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    align-items: flex-start;
-    gap: 0.875rem 1rem;
-    padding-top: clamp(1.25rem, 2.5vw, 2rem);
+    grid-auto-columns: 16.5rem;
+    grid-auto-flow: column;
+    align-items: start;
+    gap: 1rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 3.25rem 0 2rem;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
 }
 
-.brief {
-    display: flow-root;
-    break-inside: avoid;
-    grid-column: span 3;
-    min-width: 0;
-    padding-top: 0.65rem;
-    border-top: 1px solid var(--rule);
+.bref-strip.has-more {
+    -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent);
+    mask-image: linear-gradient(90deg, #000 82%, transparent);
 }
 
-.brief--short {
-    grid-column: span 3;
+.bref-strip::-webkit-scrollbar {
+    display: none;
 }
 
-.brief--note {
-    grid-column: span 3;
+.bref-strip:focus-visible {
+    outline-offset: -4px;
 }
 
-.brief--long {
-    grid-column: span 6;
+.bref-strip > .empty-state {
+    grid-column: 1;
+    width: max-content;
 }
 
-.brief::before {
+.ticket {
+    --drop: 0rem;
+    --tilt: -2.5deg;
+    position: relative;
+    display: grid;
+    grid-template-columns: 5rem minmax(0, 1fr);
+    column-gap: 1rem;
+    margin-top: var(--drop);
+    padding: 0 1.1rem 1.1rem;
+    background: var(--paper);
+    scroll-snap-align: start;
+}
+
+.ticket:nth-child(3n + 2) {
+    --drop: 1.75rem;
+    --tilt: 2deg;
+}
+
+.ticket:nth-child(3n) {
+    --drop: 0.75rem;
+    --tilt: -1deg;
+}
+
+.ticket-art {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    align-self: start;
+    margin-top: -2.25rem;
+    box-shadow: 0 10px 22px rgb(0 0 0 / 0.22);
+    transform: rotate(var(--tilt));
+}
+
+.ticket-art img,
+.ticket-noart {
     display: block;
-    width: 2.5rem;
-    margin-bottom: 0.65rem;
-    border-top: 2px solid var(--brick);
-    content: "";
-}
-
-.brief--note::before {
-    width: 4rem;
-}
-
-.brief--long::before {
-    width: 6rem;
-}
-
-.brief-art {
-    float: left;
-    width: 3.5rem;
-    margin: 0.2rem 0.7rem 0.3rem 0;
-}
-
-.brief-art img {
     width: 100%;
     aspect-ratio: 2 / 3;
     object-fit: cover;
 }
 
-.brief-title {
-    font-family: var(--font-serif);
+.ticket-noart {
+    display: flex;
+    align-items: flex-end;
+    padding: 0.45rem;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 0.7rem;
+    font-style: italic;
+    line-height: 1.1;
+    text-align: left;
+}
+
+.ticket-top {
+    grid-column: 2;
+    min-height: 4.6rem;
+    padding-top: 0.85rem;
+}
+
+.ticket-title {
     font-size: 1.0625rem;
     font-weight: 600;
     line-height: 1.2;
     letter-spacing: -0.01em;
 }
 
-.brief-title em {
+.ticket-title em {
+    margin-left: 0.3rem;
     color: var(--brick);
-    font-size: 0.875rem;
+    font-size: 0.8rem;
     font-weight: 400;
 }
 
-.brief-meta {
+.ticket-meta {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.15rem 0.75rem;
-    padding: 0.25rem 0 0.4rem;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.3rem;
     color: var(--ink-muted);
-    font-size: 0.75rem;
-    font-weight: 500;
-    letter-spacing: 0.04em;
+    font-family: var(--font-sans);
+    font-size: 0.7rem;
 }
 
-.brief-rating {
+.ticket-rating {
     color: var(--ink);
-    font-size: 0.9375rem;
+    font-family: var(--font-serif);
+    font-size: 1.25rem;
     font-style: italic;
-    letter-spacing: 0;
 }
 
-.brief-note {
+.ticket-note {
+    position: relative;
+    z-index: 1;
+    grid-column: 1 / -1;
+    margin: 0.7rem -1.6rem 0 2.75rem;
+    padding: 0.6rem 0.85rem 0.7rem;
+    background: var(--paper);
+    border-top: 1px solid var(--brick);
+    box-shadow: 0 6px 16px rgb(0 0 0 / 0.08);
     color: var(--ink-soft);
     font-size: 0.875rem;
+    font-style: italic;
     line-height: 1.45;
     hyphens: auto;
 }
 
-.watched-sentinel {
-    grid-column: 1 / -1;
+.bref-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 0.5rem;
+    color: var(--ink-muted);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
 }
 
-@media (min-width: 601px) and (max-width: 900px) {
-    .bref-columns {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-
-    .brief--short,
-    .brief--note {
-        grid-column: span 3;
-    }
-
-    .brief--long {
-        grid-column: span 6;
-    }
+.bref-arrows {
+    display: flex;
+    gap: 0.5rem;
 }
 
-@media (max-width: 600px) {
-    .bref-columns {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.75rem;
-    }
-
-    .brief {
-        grid-column: span 1;
-    }
-
-    .brief--long {
-        grid-column: span 2;
-    }
-
-    .brief-art {
-        width: 2.75rem;
-        margin-right: 0.55rem;
-    }
+.bref-arrows button {
+    display: inline-grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border: 1px solid var(--ink);
+    background: none;
+    cursor: pointer;
 }
 
-@media (max-width: 360px) {
-    .bref-columns {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .brief--short,
-    .brief--note,
-    .brief--long {
-        grid-column: 1;
-    }
+.bref-arrows button:hover:not(:disabled) {
+    color: var(--brick);
+    border-color: var(--brick);
 }
 
-.watched-sentinel {
-    height: 1px;
+.bref-arrows button:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+@media (min-width: 760px) {
+    .bref-strip {
+        grid-auto-columns: 17.5rem;
+        gap: 1.5rem;
+    }
 }
 
 /* ==========================================================================
@@ -1152,32 +1348,6 @@ ol {
         text-align: right;
     }
 
-    /* Two columns of poster-led critique cards. */
-    .ledger-entries {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        column-gap: 1.75rem;
-        row-gap: 2.25rem;
-    }
-
-    .ledger-entry {
-        display: flex;
-        flex-direction: column;
-        gap: 0.85rem;
-        padding-bottom: 1.25rem;
-    }
-
-    .ledger-art {
-        padding: 0.5rem;
-    }
-
-    .ledger-day {
-        font-size: 1.75rem;
-    }
-
-    .ledger-title {
-        font-size: 1.25rem;
-    }
-
     .colophon-grid {
         grid-template-columns: repeat(12, minmax(0, 1fr));
         column-gap: 2rem;
@@ -1286,41 +1456,6 @@ ol {
         grid-column: 7 / -1;
         grid-row: 6;
         align-self: end;
-    }
-
-    /* Three newspaper columns of poster-led critique cards. */
-    .ledger-month {
-        padding-bottom: 3.5rem;
-    }
-
-    .ledger-month-label {
-        font-size: 2.25rem;
-    }
-
-    .ledger-entries {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        column-gap: clamp(1.5rem, 2.5vw, 2.75rem);
-        row-gap: 3rem;
-    }
-
-    .ledger-entry {
-        gap: 1rem;
-    }
-
-    .ledger-art {
-        padding: 0.7rem;
-    }
-
-    .ledger-day {
-        font-size: 2rem;
-    }
-
-    .ledger-title {
-        font-size: 1.35rem;
-    }
-
-    .ledger-rating {
-        font-size: 1.25rem;
     }
 }
 
@@ -1898,15 +2033,22 @@ body,
     }
 
     .une-art img,
-    .brief-art img,
-    .ledger-thumb {
+    .review-card-art img {
         transition: transform 0.6s var(--ease-out);
     }
 
     .une-story:hover .une-art img,
-    .brief-art:hover img,
-    .ledger-entry:hover .ledger-thumb {
+    .review-card:hover .review-card-art img {
         transform: scale(1.035);
+    }
+
+    .ticket-art {
+        transition: transform 0.45s var(--ease-out), box-shadow 0.45s var(--ease-out);
+    }
+
+    .ticket-art:hover {
+        box-shadow: 0 14px 28px rgb(0 0 0 / 0.28);
+        transform: rotate(0deg) translateY(-4px);
     }
 
     .une-read span {
@@ -1916,14 +2058,6 @@ body,
 
     .une-story:hover .une-read span {
         transform: translateX(6px);
-    }
-
-    .ledger-title {
-        transition: transform var(--speed) var(--ease-out), color var(--speed) var(--ease);
-    }
-
-    .ledger-entry:hover .ledger-title {
-        transform: translateX(4px);
     }
 
     .running-nav a,

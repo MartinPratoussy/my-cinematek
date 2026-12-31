@@ -4,6 +4,9 @@ const previousPosts = document.getElementById("previous-posts");
 const nextPosts = document.getElementById("next-posts");
 const postsPageLabel = document.getElementById("posts-page-label");
 const watchedList = document.getElementById("watched-list");
+const watchedCount = document.getElementById("watched-count");
+const watchedPrevious = document.getElementById("watched-previous");
+const watchedNext = document.getElementById("watched-next");
 const modal = document.getElementById("critic-modal");
 const modalContent = document.getElementById("modal-content");
 const filmModal = document.getElementById("film-modal");
@@ -83,7 +86,6 @@ let watchedItems = [];
 let watchedOffset = 0;
 let watchedLoading = false;
 let hasMoreWatched = true;
-let watchedObserver = null;
 let criticPage = 1;
 let criticHasNextPage = false;
 let criticLoading = false;
@@ -93,9 +95,10 @@ let currentDiaryPosts = [];
 let activeModalPost = null;
 let filmModalRequestId = 0;
 const CRITICS_PER_PAGE = 6;
+const WATCHED_PER_BATCH = 12;
 const criticPageCache = new Map();
 const MAX_CACHED_CRITIC_PAGES = 3;
-const REVEAL_SELECTOR = ".une-story, .ledger-month, .brief";
+const REVEAL_SELECTOR = ".une-story, .review-card";
 const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 let revealObserver = null;
 let modalReturnFocus = null;
@@ -752,9 +755,9 @@ function shortDate(value) {
   const date = isoDate(value);
   return date ? new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(date) : formatDate(value);
 }
-function shortWeekday(value) {
+function longWeekdayDate(value) {
   const date = isoDate(value);
-  return date ? new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: "UTC" }).format(date) : "";
+  return date ? new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(date) : formatDate(value);
 }
 function ratingText(value) {
   const score = Number(value);
@@ -792,10 +795,24 @@ function renderFeaturedReview(post) {
   };
   observeReveals(featuredReview);
 }
-function renderDiary(posts, append = false) {
+function posterArtMarkup(item, className) {
+  const poster = posterFor(item);
+  return poster
+    ? `<img src="${escapeHtml(poster)}" alt="" loading="lazy" data-fallback="${escapeHtml(movieTitleFor(item))}" data-fallback-class="${className}" />`
+    : `<span class="${className}">${escapeHtml(movieTitleFor(item))}</span>`;
+}
+function bindPosterFallbacks(container) {
+  container.querySelectorAll("img[data-fallback]").forEach((image) => image.addEventListener("error", () => {
+    const fallback = document.createElement("span");
+    fallback.className = image.dataset.fallbackClass;
+    fallback.textContent = image.dataset.fallback;
+    image.replaceWith(fallback);
+  }, { once: true }));
+}
+function renderDiary(posts) {
   currentDiaryPosts = posts;
   if (!posts.length) {
-    if (!append) postsList.innerHTML = '<p class="empty-state">Le journal est vide.</p>';
+    postsList.innerHTML = '<p class="empty-state">Le journal est vide.</p>';
     return;
   }
   const months = [];
@@ -805,67 +822,99 @@ function renderDiary(posts, append = false) {
     if (last && last.key === month.key) last.posts.push(post);
     else months.push({ ...month, posts: [post] });
   });
-  const markup = months.map((month) => {
+  let cardIndex = 0;
+  postsList.innerHTML = months.map((month) => {
     const [monthName = month.label, year = ""] = month.label.split(" ");
-    const entries = month.posts.map((post) => {
+    const label = `<h3 class="journal-month${cardIndex % 2 ? " is-right" : ""}">${escapeHtml(monthName)}<small>${escapeHtml(year)}</small></h3>`;
+    return label + month.posts.map((post) => {
+      const index = cardIndex++;
+      const film = post.film || {};
+      const title = movieTitleFor(post);
       const ratingLabel = ratingText(post.rating);
-      const day = String(post.date || "").slice(8, 10) || formatDate(post.date);
-      const poster = posterFor(post);
-      return `<li><button class="ledger-entry" type="button" data-id="${post.id}">${poster ? `<span class="ledger-art"><img class="ledger-thumb" src="${escapeHtml(poster)}" alt="" loading="lazy" /></span>` : ""}<span class="ledger-meta"><span class="ledger-day">${escapeHtml(day)}<small>${escapeHtml(shortWeekday(post.date))}</small></span><span class="ledger-rating" aria-label="Note ${ratingLabel} sur 10">${ratingLabel}</span></span><span class="ledger-body"><span class="ledger-film">${escapeHtml(movieTitleFor(post))}</span><span class="ledger-title">${escapeHtml(post.title)}</span><span class="ledger-place">${escapeHtml(placeText(post))}</span></span></button></li>`;
+      const side = index % 2 ? "review-card--right" : "review-card--left";
+      return `<article class="review-card ${side} review-card--v${index % 3}" data-id="${post.id}" role="button" tabindex="0" aria-label="${escapeHtml(`${post.title} — critique de ${title}`)}">
+        <figure class="review-card-art"><span class="review-card-frame">${posterArtMarkup(post, "review-card-noart")}</span><span class="review-card-rating" aria-label="Note ${ratingLabel} sur 10">${ratingLabel}<small>/10</small></span></figure>
+        <header class="review-card-head"><span class="review-card-kicker">Critique <span>· ${escapeHtml(longWeekdayDate(post.date))}</span></span><h3 class="review-card-title">${escapeHtml(post.title)}</h3><p class="review-card-film">${escapeHtml(title)}${film.year ? `<span>${escapeHtml(film.year)}</span>` : ""}</p></header>
+        <div class="review-card-copy"><p class="review-card-excerpt">${escapeHtml(truncateText(spoilerPreviewText(post.body), 340))}</p><p class="review-card-foot"><span>${escapeHtml(placeText(post))}</span><span class="review-card-read">Lire la critique <span aria-hidden="true">→</span></span></p></div>
+      </article>`;
     }).join("");
-    return `<section class="ledger-month"><h3 class="ledger-month-label"><span>${escapeHtml(monthName)}</span><small>${escapeHtml(year)}</small></h3><ol class="ledger-entries">${entries}</ol></section>`;
   }).join("");
-  postsList.innerHTML = markup;
-  const entries = [...postsList.querySelectorAll(".ledger-entry")];
-  const postFor = (entry) => posts.find((item) => item.id === Number(entry.dataset.id));
-  entries.forEach((entry) => {
-    entry.addEventListener("click", (event) => { const post = postFor(entry); if (post) openModal(post, true, event.currentTarget); });
+  postsList.querySelectorAll(".review-card").forEach((card) => {
+    const post = posts.find((item) => item.id === Number(card.dataset.id));
+    if (!post) return;
+    card.addEventListener("click", () => openModal(post, true, card));
+    card.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openModal(post, true, card);
+      }
+    });
   });
+  bindPosterFallbacks(postsList);
   observeReveals(postsList);
 }
 function renderWatched(items, append = false) {
   const mergedItems = append ? [...watchedItems, ...items] : items;
   watchedItems = mergedItems;
-  const sentinel = hasMoreWatched ? '<div class="watched-sentinel" aria-hidden="true"></div>' : "";
-  watchedList.innerHTML = (mergedItems.length ? mergedItems.map((item, index) => {
+  const scrollLeft = watchedList.scrollLeft;
+  watchedList.innerHTML = mergedItems.length ? mergedItems.map((item, index) => {
     const scoreLabel = ratingText(item.rating);
-    const noteLength = String(item.note || "").trim().length;
-    const layoutClass = noteLength > 160 ? "brief--long" : noteLength ? "brief--note" : "brief--short";
-    const rating = item.rating !== null && item.rating !== undefined
-      ? `<span class="brief-rating" aria-label="Note ${scoreLabel} sur 10">${scoreLabel}</span>`
-      : "";
     const title = movieTitleFor(item);
-    return `<article class="brief ${layoutClass}">${posterFor(item) ? `<button class="poster-button brief-art" type="button" data-watched-index="${index}" aria-label="Voir les détails de ${escapeHtml(title)}"><img src="${escapeHtml(posterFor(item))}" alt="" /></button>` : ""}<h3 class="brief-title">${escapeHtml(title)}${item.rewatch ? ' <em>revu</em>' : ""}</h3><p class="brief-meta"><span>${escapeHtml(shortDate(item.date))}</span><span>${venueButton(item.venue) || "visionnage"}</span>${rating}</p>${item.note ? `<p class="brief-note">${escapeHtml(item.note)}</p>` : ""}</article>`;
-  }).join("") : '<p class="empty-state">Aucun visionnage sans critique.</p>') + sentinel;
-  watchedList.querySelectorAll(".brief-art").forEach((button) => button.addEventListener("click", (event) => openFilmModal(mergedItems[Number(button.dataset.watchedIndex)].film, event.currentTarget)));
-  observeReveals(watchedList);
-  if (watchedObserver) watchedObserver.disconnect();
-  const watchedSentinel = watchedList.querySelector(".watched-sentinel");
-  if (watchedSentinel && typeof IntersectionObserver !== "undefined") {
-    watchedObserver = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) loadMoreWatched();
-    }, { rootMargin: "0px 0px 20% 0px", threshold: 0 });
-    watchedObserver.observe(watchedSentinel);
-  }
+    const rating = item.rating !== null && item.rating !== undefined
+      ? `<span class="ticket-rating" aria-label="Note ${scoreLabel} sur 10">${scoreLabel}</span>`
+      : "";
+    return `<article class="ticket"><button class="poster-button ticket-art" type="button" data-watched-index="${index}" aria-label="Voir les détails de ${escapeHtml(title)}">${posterArtMarkup(item, "ticket-noart")}</button><div class="ticket-top"><h3 class="ticket-title">${escapeHtml(title)}${item.rewatch ? "<em>revu</em>" : ""}</h3><p class="ticket-meta"><span>${escapeHtml(shortDate(item.date))} · ${venueButton(item.venue) || "visionnage"}</span>${rating}</p></div>${item.note ? `<p class="ticket-note">${escapeHtml(item.note)}</p>` : ""}</article>`;
+  }).join("") : '<p class="empty-state">Aucun visionnage sans critique.</p>';
+  watchedList.scrollLeft = scrollLeft;
+  bindPosterFallbacks(watchedList);
+  watchedList.querySelectorAll(".ticket-art").forEach((button) => button.addEventListener("click", (event) => openFilmModal(mergedItems[Number(button.dataset.watchedIndex)].film, event.currentTarget)));
+  watchedCount.textContent = mergedItems.length
+    ? `${mergedItems.length}${hasMoreWatched ? "+" : ""} film${mergedItems.length > 1 ? "s" : ""} vu${mergedItems.length > 1 ? "s" : ""} sans critique · glisser ou utiliser les flèches`
+    : "";
+  updateWatchedArrows();
+}
+
+function updateWatchedArrows() {
+  const maxScroll = watchedList.scrollWidth - watchedList.clientWidth;
+  const atStart = watchedList.scrollLeft <= 2;
+  const atEnd = watchedList.scrollLeft >= maxScroll - 2;
+  watchedPrevious.disabled = atStart;
+  watchedNext.disabled = atEnd && !hasMoreWatched;
+  watchedList.classList.toggle("has-more", !atEnd || hasMoreWatched);
+  if (maxScroll - watchedList.scrollLeft < watchedList.clientWidth && hasMoreWatched) loadMoreWatched();
+}
+
+function scrollWatched(direction) {
+  const smooth = !prefersReducedMotion?.matches;
+  watchedList.scrollBy({ left: direction * watchedList.clientWidth * 0.85, behavior: smooth ? "smooth" : "auto" });
 }
 
 async function loadMoreWatched() {
   if (watchedLoading || !hasMoreWatched) return;
   watchedLoading = true;
   try {
-    const items = await loadWatched(watchedOffset, 8);
-    if (!items.length) {
-      hasMoreWatched = false;
-      renderWatched([], true);
-      return;
-    }
+    const items = await loadWatched(watchedOffset, WATCHED_PER_BATCH);
     watchedOffset += items.length;
+    hasMoreWatched = items.length === WATCHED_PER_BATCH;
     renderWatched(items, true);
-    hasMoreWatched = items.length === 8;
+  } catch {
+    hasMoreWatched = false;
+    updateWatchedArrows();
   } finally {
     watchedLoading = false;
   }
 }
+watchedPrevious.addEventListener("click", () => scrollWatched(-1));
+watchedNext.addEventListener("click", () => scrollWatched(1));
+watchedList.addEventListener("scroll", () => requestAnimationFrame(updateWatchedArrows), { passive: true });
+watchedList.addEventListener("keydown", (event) => {
+  if (event.target !== watchedList) return;
+  if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+    event.preventDefault();
+    scrollWatched(event.key === "ArrowRight" ? 1 : -1);
+  }
+});
+window.addEventListener("resize", updateWatchedArrows);
 titleLanguageButtons.forEach((button) => button.addEventListener("click", () => {
   titleLanguage = button.dataset.titleLanguage;
   localStorage.setItem("my-cinematek-title-language", titleLanguage);
@@ -943,15 +992,15 @@ async function loadCriticPage(page) {
 }
 
 loadCriticPage(1).then((posts) => {
-  if (!posts) return loadWatched(0, 8);
+  if (!posts) return loadWatched(0, WATCHED_PER_BATCH);
   const sharedReviewId = Number(new URLSearchParams(window.location.search).get("review"));
   const sharedReview = posts.find((post) => post.id === sharedReviewId);
   if (sharedReview) openModal(sharedReview);
   else if (sharedReviewId > 0) loadPost(sharedReviewId).then(openModal).catch(() => {});
-  return loadWatched(0, 8);
+  return loadWatched(0, WATCHED_PER_BATCH);
 }).then((items) => {
   watchedOffset = items.length;
-  hasMoreWatched = items.length === 8;
+  hasMoreWatched = items.length === WATCHED_PER_BATCH;
   renderWatched(items);
 }).catch((error) => { postsList.innerHTML = `<p class="empty-state">${escapeHtml(error.message)}</p>`; });
 previousPosts.addEventListener("click", () => loadCriticPage(criticPage - 1));
