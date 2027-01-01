@@ -258,10 +258,7 @@ function viewingContextMarkup(post) {
 }
 
 function criticShareUrl(post) {
-  const url = new URL(window.location.href);
-  url.search = `?review=${encodeURIComponent(post.id)}`;
-  url.hash = "";
-  return url.toString();
+  return new URL(`/critique/${encodeURIComponent(post.id)}`, window.location.origin).toString();
 }
 
 function storyFont(context, font) {
@@ -675,8 +672,18 @@ function openModal(post, focus = true, trigger = null) {
   if (focus) modal.querySelector(".modal-close").focus();
   bindCriticModal(post);
 }
+function showMissingReview() {
+  activeModalPost = null;
+  modal.dataset.postId = "";
+  modalContent.innerHTML = `<div class="critic-missing"><p class="eyebrow">critique introuvable</p><h2 id="modal-title">Cette critique n’existe plus.</h2><p>Elle a peut-être été retirée. Les autres critiques vous attendent dans le journal.</p><button class="share-button" type="button" data-close-missing>Voir le journal</button></div>`;
+  modal.hidden = false;
+  document.body.classList.add("modal-open");
+  modalContent.querySelector("[data-close-missing]").addEventListener("click", () => { closeModal(); document.getElementById("journal")?.scrollIntoView(); });
+  modal.querySelector(".modal-close").focus();
+}
 function closeModal() {
   modal.hidden = true;
+  if (/^\/critique\//.test(window.location.pathname) || new URLSearchParams(window.location.search).has("review")) history.replaceState(null, "", "/");
   if (filmModal.hidden) document.body.classList.remove("modal-open");
   const target = modalReturnFocus;
   modalReturnFocus = null;
@@ -967,10 +974,10 @@ async function loadCriticPage(page) {
 
 loadCriticPage(1).then((posts) => {
   if (!posts) return loadWatched(0, WATCHED_PER_BATCH);
-  const sharedReviewId = Number(new URLSearchParams(window.location.search).get("review"));
+  const sharedReviewId = Number(window.location.pathname.match(/^\/critique\/(\d+)/)?.[1] || new URLSearchParams(window.location.search).get("review"));
   const sharedReview = posts.find((post) => post.id === sharedReviewId);
   if (sharedReview) openModal(sharedReview);
-  else if (sharedReviewId > 0) loadPost(sharedReviewId).then(openModal).catch(() => {});
+  else if (sharedReviewId > 0) loadPost(sharedReviewId).then(openModal).catch(showMissingReview);
   return loadWatched(0, WATCHED_PER_BATCH);
 }).then((items) => {
   watchedOffset = items.length;

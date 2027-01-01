@@ -1,14 +1,16 @@
 import base64
+import hmac
+import html
 import json
 import os
 import re
 import sqlite3
-import sys
 import threading
+import time
 import unicodedata
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
+from email.utils import format_datetime, parsedate_to_datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote_plus, urlparse
@@ -29,8 +31,6 @@ class Database:
     def __init__(self):
         self.postgres = bool(os.environ.get("DATABASE_URL"))
         self.lock = threading.Lock()
-        if os.environ.get("RENDER") and not self.postgres:
-            raise RuntimeError("DATABASE_URL is required on Render.")
         if self.postgres:
             import psycopg
             self.psycopg = psycopg
@@ -94,6 +94,20 @@ class Database:
             except Exception:
                 pass
         self.query(f"CREATE TABLE IF NOT EXISTS push_subscriptions (id {identity}, endpoint TEXT NOT NULL UNIQUE, keys TEXT NOT NULL, created_at TEXT NOT NULL)")
+        self.query("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
+
+    def get_setting(self, name):
+        rows = self.query("SELECT value FROM settings WHERE name = ?", (name,), fetch=True)
+        return rows[0][0] if rows else ""
+
+    def set_setting(self, name, value):
+        self.query("DELETE FROM settings WHERE name = ?", (name,))
+        self.query("INSERT INTO settings (name, value) VALUES (?, ?)", (name, value))
+
+    def export_all(self):
+        rows = self.query("SELECT id, watched_date, venue, rating, note, rewatch, film, source_url FROM watched_films ORDER BY watched_date DESC", fetch=True)
+        watched = [{"id": row[0], "date": row[1], "venue": json.loads(row[2] or "{}"), "rating": row[3], "note": row[4], "rewatch": bool(row[5]), "film": json.loads(row[6] or "{}"), "sourceUrl": row[7] or ""} for row in rows]
+        return {"exportedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "posts": self.all_posts(), "watched": watched}
 
     def save_subscription(self, endpoint, keys):
         self.query("DELETE FROM push_subscriptions WHERE endpoint = ?", (endpoint,))
@@ -190,8 +204,14 @@ class Database:
     def delete_post(self, post_id):
         self.query("DELETE FROM posts WHERE id = ?", (post_id,))
 
-# Generating keys needs no database.
-db = None if "--generate-vapid-keys" in sys.argv else Database()
+db = Database()
+
+# Failed author logins per client: after MAX_LOGIN_FAILURES wrong passwords the
+# client is locked out for LOGIN_LOCK_SECONDS, even with the right password.
+MAX_LOGIN_FAILURES = 5
+LOGIN_LOCK_SECONDS = 15 * 60
+login_failures = {}
+login_failures_lock = threading.Lock()
 
 class CinematekHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
@@ -202,8 +222,8 @@ class CinematekHandler(SimpleHTTPRequestHandler):
             offset = max(int(parse_qs(parsed.query).get("offset", [0])[0]), 0)
             return self.send_json(db.all_posts(limit, offset))
         if parsed.path.startswith("/api/posts/"):
-            post_id = int(parsed.path.rsplit("/", 1)[-1])
-            post = db.get_post(post_id)
+            post_id = parsed.path.rsplit("/", 1)[-1]
+            post = db.get_post(int(post_id)) if post_id.isdigit() else None
             return self.send_json(post if post else {"error": "Critique introuvable."}, 200 if post else 404)
         if parsed.path == "/api/poster":
             poster_url = parse_qs(parsed.query).get("url", [""])[0]
@@ -222,8 +242,16 @@ class CinematekHandler(SimpleHTTPRequestHandler):
             offset = max(int(params.get("offset", [0])[0]), 0)
             return self.send_json(db.all_watched(limit, offset))
         if parsed.path == "/api/push/key":
-            public_key = os.environ.get("VAPID_PUBLIC_KEY", "")
-            return self.send_json({"publicKey": public_key} if public_key and push_available() else {"error": "Notifications are not configured."}, 200 if public_key and push_available() else 503)
+            keys = push_keys()
+            return self.send_json({"publicKey": keys[0]} if keys else {"error": "Notifications are not available."}, 200 if keys else 503)
+        if parsed.path == "/api/export":
+            if not self.authorized(): return self.send_json({"error": "Author access required."}, 401)
+            return self.send_json(db.export_all())
+        if parsed.path in ("/rss.xml", "/feed.xml"):
+            return self.send_rss()
+        match = re.fullmatch(r"/critique/(\d+)/?", parsed.path)
+        if match:
+            return self.send_critique_page(int(match.group(1)))
         if parsed.path == "/api/search": return self.search_tmdb(query)
         if parsed.path == "/api/movie": return self.movie_details(parse_qs(parsed.query).get("id", [""])[0].strip())
         if parsed.path == "/api/places": return self.search_places(query)
@@ -232,7 +260,11 @@ class CinematekHandler(SimpleHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         if path == "/api/auth":
+            if self.login_locked():
+                return self.send_json({"error": "Too many attempts.", "retryAfter": LOGIN_LOCK_SECONDS}, 429)
             authenticated = self.authorized()
+            if authenticated:
+                remember_site_origin(self.headers.get("Origin", ""))
             return self.send_json({"authenticated": authenticated}, 200 if authenticated else 401)
         if path == "/api/letterboxd/sync":
             if not self.authorized(): return self.send_json({"error": "Author access required."}, 401)
@@ -291,13 +323,117 @@ class CinematekHandler(SimpleHTTPRequestHandler):
             return self.send_json({"id": item_id})
         return self.send_json({"error": "Not found."}, 404)
 
+    def client_key(self):
+        # Behind a reverse proxy every request comes from 127.0.0.1; the proxy
+        # appends the real address to X-Forwarded-For.
+        forwarded = self.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
+        return forwarded or self.client_address[0]
+
+    def login_locked(self):
+        with login_failures_lock:
+            entry = login_failures.get(self.client_key())
+            return bool(entry and entry["until"] > time.time())
+
     def authorized(self):
         password = os.environ.get("AUTHOR_PASSWORD", "")
-        return bool(password) and self.headers.get("X-Author-Password") == password
+        given = self.headers.get("X-Author-Password")
+        if not password or given is None or self.login_locked():
+            return False
+        if hmac.compare_digest(given.encode(), password.encode()):
+            with login_failures_lock:
+                login_failures.pop(self.client_key(), None)
+            return True
+        with login_failures_lock:
+            entry = login_failures.setdefault(self.client_key(), {"count": 0, "until": 0})
+            entry["count"] += 1
+            if entry["count"] >= MAX_LOGIN_FAILURES:
+                entry["count"] = 0
+                entry["until"] = time.time() + LOGIN_LOCK_SECONDS
+                print(f"Author login locked for {self.client_key()} after repeated wrong passwords.", flush=True)
+        return False
+
     def site_origin(self):
+        stored = db.get_setting("site_origin")
+        if stored:
+            return stored
         host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "localhost"
         scheme = self.headers.get("X-Forwarded-Proto") or ("http" if host.startswith(("localhost", "127.0.0.1")) else "https")
         return f"{scheme}://{host}"
+
+    def send_critique_page(self, post_id):
+        try:
+            with open(os.path.join(self.directory, "index.html"), encoding="utf-8") as page:
+                document = page.read()
+        except OSError:
+            return self.send_json({"error": "Not found."}, 404)
+        post = db.get_post(post_id)
+        if post:
+            origin = self.site_origin()
+            film = post.get("film") or {}
+            film_title = film.get("title") or post.get("movieTitle") or "Film"
+            title = f"{post.get('title') or film_title} — {film_title}"
+            description = leading_sentences(spoiler_free(post.get("conclusion") or post.get("body") or ""), 200)
+            poster = film.get("posterFr") or film.get("poster") or film.get("posterOriginal") or ""
+            if poster.startswith("/"):
+                poster = origin + poster
+            url = f"{origin}/critique/{post_id}"
+            tags = [
+                f"<title>{html.escape(title)} | my-cinematek</title>",
+                f'<meta name="description" content="{html.escape(description)}" />',
+                f'<link rel="canonical" href="{html.escape(url)}" />',
+                '<meta property="og:type" content="article" />',
+                '<meta property="og:site_name" content="my-cinematek" />',
+                '<meta property="og:locale" content="fr_FR" />',
+                f'<meta property="og:title" content="{html.escape(title)}" />',
+                f'<meta property="og:description" content="{html.escape(description)}" />',
+                f'<meta property="og:url" content="{html.escape(url)}" />',
+                f'<meta name="twitter:card" content="{"summary_large_image" if poster else "summary"}" />',
+            ]
+            if poster:
+                tags.append(f'<meta property="og:image" content="{html.escape(poster)}" />')
+                tags.append(f'<meta property="og:image:alt" content="{html.escape("Affiche de " + film_title)}" />')
+            meta = "\n    ".join(tags)
+        else:
+            meta = '<title>Critique introuvable | my-cinematek</title>\n    <meta name="robots" content="noindex" />'
+        document = re.sub(r"<!-- meta -->.*?<!-- /meta -->", lambda _: f"<!-- meta -->\n    {meta}\n    <!-- /meta -->", document, count=1, flags=re.S)
+        return self.send_text(document, "text/html; charset=utf-8", 200 if post else 404)
+
+    def send_rss(self):
+        origin = self.site_origin()
+        items = []
+        for post in db.all_posts(20, 0):
+            film = post.get("film") or {}
+            film_title = film.get("title") or post.get("movieTitle") or "Film"
+            url = f"{origin}/critique/{post['id']}"
+            try:
+                published = format_datetime(datetime.fromisoformat(post["date"]).replace(tzinfo=timezone.utc))
+            except (TypeError, ValueError):
+                published = ""
+            items.append(
+                "<item>"
+                f"<title>{html.escape(post.get('title') or film_title)} — {html.escape(film_title)}</title>"
+                f"<link>{html.escape(url)}</link><guid>{html.escape(url)}</guid>"
+                + (f"<pubDate>{published}</pubDate>" if published else "")
+                + f"<description>{html.escape(leading_sentences(spoiler_free(post.get('conclusion') or ''), 300))}</description>"
+                "</item>"
+            )
+        feed = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel>'
+            "<title>my-cinematek</title>"
+            f"<link>{html.escape(origin)}/</link>"
+            "<description>Revue personnelle de cinéma : critiques et séances.</description>"
+            "<language>fr</language>" + "".join(items) + "</channel></rss>\n"
+        )
+        return self.send_text(feed, "application/rss+xml; charset=utf-8")
+
+    def send_text(self, text, content_type, status=200):
+        body = text.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(body)
 
     def read_json(self): return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8"))
 
@@ -488,27 +624,72 @@ def valid_push_endpoint(endpoint):
     host = parsed.hostname or ""
     return parsed.scheme == "https" and len(endpoint) <= 1000 and any(host == name or (name.startswith(".") and host.endswith(name)) for name in PUSH_HOSTS)
 
-def push_available():
+def spoiler_free(text):
+    return re.sub(r"\[spoiler\].*?(\[/spoiler\]|$)", "", str(text or ""), flags=re.S | re.I)
+
+def leading_sentences(text, max_length):
+    """Whole sentences that fit in max_length; the first one is always kept."""
+    text = re.sub(r"\s+", " ", str(text or "")).strip()
+    result = ""
+    for sentence in re.findall(r"[^.!?…]+(?:[.!?…]+[»\"”)]*|$)", text):
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        candidate = f"{result} {sentence}" if result else sentence
+        if result and len(candidate) > max_length:
+            break
+        result = candidate
+    return result
+
+def remember_site_origin(origin):
+    # Only called after a successful author login, so the stored address is
+    # the one the author really uses to reach the site.
+    parsed = urlparse(origin)
+    if parsed.scheme == "https" and parsed.hostname and not parsed.path.strip("/") and db.get_setting("site_origin") != origin:
+        db.set_setting("site_origin", origin)
+
+push_keys_cache = []
+push_keys_lock = threading.Lock()
+
+def push_keys():
+    """(public, private) VAPID keys, created on first use and kept in the
+    database, so no setup is needed. Returns None if pywebpush is missing."""
     try:
         import pywebpush  # noqa: F401
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
     except ImportError:
-        return False
-    return bool(os.environ.get("VAPID_PRIVATE_KEY"))
+        return None
+    with push_keys_lock:
+        if push_keys_cache:
+            return push_keys_cache[0]
+        public_key, private_key = db.get_setting("vapid_public_key"), db.get_setting("vapid_private_key")
+        if not public_key or not private_key:
+            key = ec.generate_private_key(ec.SECP256R1())
+            encode = lambda raw: base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+            private_key = encode(key.private_numbers().private_value.to_bytes(32, "big"))
+            public_key = encode(key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
+            db.set_setting("vapid_private_key", private_key)
+            db.set_setting("vapid_public_key", public_key)
+            print("Notification keys created.", flush=True)
+        push_keys_cache.append((public_key, private_key))
+        return push_keys_cache[0]
 
 def notify_subscribers(post, origin):
-    private_key = os.environ.get("VAPID_PRIVATE_KEY", "")
-    if not post or not private_key or not push_available():
+    keys = push_keys()
+    if not post or not keys:
         return
+    private_key = keys[1]
     from pywebpush import WebPushException, webpush
     film = post.get("film") or {}
     title = film.get("title") or post.get("movieTitle") or "Nouvelle critique"
     payload = json.dumps({
         "title": f"Nouvelle critique · {title}",
         "body": post.get("title") or title,
-        "url": f"/?review={post['id']}",
+        "url": f"/critique/{post['id']}",
         "tag": f"review-{post['id']}",
     })
-    claims = {"sub": os.environ.get("VAPID_SUBJECT") or origin}
+    claims = {"sub": origin}
     sent = 0
     for subscription in db.all_subscriptions():
         if not valid_push_endpoint(subscription["endpoint"]):
@@ -527,20 +708,9 @@ def notify_subscribers(post, origin):
             print(f"Push notification failed: {error}", flush=True)
     print(f"Push notifications sent: {sent}.", flush=True)
 
-def generate_vapid_keys():
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric import ec
-    key = ec.generate_private_key(ec.SECP256R1())
-    encode = lambda raw: base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
-    private_raw = key.private_numbers().private_value.to_bytes(32, "big")
-    public_raw = key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
-    print(f"VAPID_PUBLIC_KEY={encode(public_raw)}")
-    print(f"VAPID_PRIVATE_KEY={encode(private_raw)}")
-
-if __name__ == "__main__" and "--generate-vapid-keys" in sys.argv:
-    generate_vapid_keys()
-elif __name__ == "__main__":
-    # Empty HOST listens on all interfaces (needed on Render)
+if __name__ == "__main__":
+    push_keys()
+    # Empty HOST listens on all interfaces
     host = os.environ.get("HOST", "")
     port = int(os.environ.get("PORT", "8000"))
     print(f"Starting my-cinematek on {host or '*'}:{port}...", flush=True)

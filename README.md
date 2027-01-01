@@ -51,7 +51,14 @@ Get a TMDB API key from https://www.themoviedb.org/settings/api.
 
 ### Notifications
 
-Readers can subscribe to browser notifications for new reviews with the "Me prévenir" button. Generate the keys once with `python server.py --generate-vapid-keys`, then set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Without them the button says the feature is unavailable. Every new review (not edits) notifies all subscribers.
+Readers can subscribe to browser notifications for new reviews with the "Me prévenir" button. Every new review (not edits) notifies all subscribers. There is nothing to configure: the server creates its signing keys on first start and keeps them in the database, and it learns the site's public address the first time the author logs in to the admin page over HTTPS. Browsers only allow notifications on HTTPS sites.
+
+### Sharing, feed and backups
+
+- `/critique/{id}` opens the site on that review and gives link previews (WhatsApp, iMessage…) its headline, poster and first sentence. Old `/?review={id}` links still work.
+- `/rss.xml` lists the latest reviews.
+- The admin "Exporter" button downloads every review and watched film as one JSON file.
+- After 5 wrong admin passwords, the client is locked out for 15 minutes.
 
 ## Public API (GET routes)
 
@@ -124,10 +131,6 @@ Example response:
 - `GET /api/poster?url=https://image.tmdb.org/t/p/w500/....jpg` — proxy a poster image from TMDB.
 
 These endpoints are useful when you want to build a public-facing frontend, sync external tools, or embed a simple data feed without exposing admin actions.
-
-## Render deployment
-
-The repository includes a Render blueprint in `render.yaml`. Add a PostgreSQL database and configure `DATABASE_URL`, `TMDB_API_KEY`, and `AUTHOR_PASSWORD` as service environment variables. The app refuses to start on Render without `DATABASE_URL`.
 
 ## Nix deployment
 

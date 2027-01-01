@@ -125,7 +125,25 @@ async function loadPosts() {
 
 async function authenticate(password) {
   const response = await fetch("/api/auth", { method: "POST", headers: { "X-Author-Password": password } });
+  if (response.status === 429) return "locked";
   return response.ok;
+}
+
+async function exportData(button) {
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/export", { headers: { "X-Author-Password": authorSecret } });
+    if (!response.ok) throw new Error();
+    const blob = new Blob([await response.text()], { type: "application/json" });
+    const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `my-cinematek-${new Date().toISOString().slice(0, 10)}.json` });
+    link.click();
+    URL.revokeObjectURL(link.href);
+    editorStatus.textContent = "Sauvegarde téléchargée.";
+  } catch (_) {
+    editorStatus.textContent = "La sauvegarde n’a pas pu être téléchargée.";
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function showEditor() {
@@ -418,7 +436,11 @@ async function syncLetterboxd() {
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const password = loginPassword.value.trim();
-  if (await authenticate(password)) {
+  const result = await authenticate(password);
+  if (result === "locked") {
+    loginStatus.textContent = "Trop d’essais. Réessayez dans 15 minutes.";
+    loginPassword.value = "";
+  } else if (result) {
     authorSecret = password;
     showEditor();
   } else {
@@ -427,6 +449,7 @@ loginForm.addEventListener("submit", async (event) => {
   }
 });
 
+document.getElementById("export-data").addEventListener("click", (event) => exportData(event.currentTarget));
 logoutButton.addEventListener("click", () => {
   authorSecret = "";
   editor.classList.add("hidden");

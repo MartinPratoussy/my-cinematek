@@ -4,15 +4,23 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- meta -->
     <title>my-cinematek — revue personnelle de cinéma</title>
     <meta name="description" content="Revue personnelle de cinéma : critiques, séances et films vus sans critique, au fil des jours." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="my-cinematek" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:title" content="my-cinematek — revue personnelle de cinéma" />
+    <meta property="og:description" content="Après le générique. Ce qui reste d’un film une fois la salle rallumée : des critiques, des analyses, des anecdotes." />
+    <!-- /meta -->
+    <link rel="alternate" type="application/rss+xml" title="my-cinematek" href="/rss.xml" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#F1ECE2" />
-    <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="icons/icon.svg" />
-    <link rel="stylesheet" href="fonts.css?v=20270101-01" />
-    <link rel="stylesheet" href="styles.css?v=20270101-revue-20" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/icon.svg" />
+    <link rel="stylesheet" href="/fonts.css?v=20270101-01" />
+    <link rel="stylesheet" href="/styles.css?v=20270101-revue-21" />
     <script>
         (() => {
             let theme;
@@ -124,8 +132,9 @@
                     <a href="#une">À la une</a>
                     <a href="#journal">Le journal</a>
                     <a href="#bref">En bref</a>
-                    <a href="mentions-legales.html">Mentions légales</a>
-                    <a href="confidentialite.html">Confidentialité</a>
+                    <a href="/mentions-legales.html">Mentions légales</a>
+                    <a href="/confidentialite.html">Confidentialité</a>
+                    <a href="/rss.xml">Flux RSS</a>
                 </nav>
                 <div class="colophon-type">
                     <p class="colophon-label">Composition</p>
@@ -160,9 +169,9 @@
     <script>
         document.getElementById("edition").textContent = "Édition de " + new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date());
     </script>
-    <script src="public.js?v=20261231-revue-19"></script>
-    <script src="theme.js?v=20261229-revue-03"></script>
-    <script src="notify.js?v=20270101-01"></script>
+    <script src="/public.js?v=20270101-revue-20"></script>
+    <script src="/theme.js?v=20261229-revue-03"></script>
+    <script src="/notify.js?v=20270101-01"></script>
 </body>
 
 </html>
