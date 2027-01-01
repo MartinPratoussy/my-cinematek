@@ -6,7 +6,7 @@ self.addEventListener("push", (event) => {
   try { data = event.data ? event.data.json() : {}; } catch (_) {}
   event.waitUntil(self.registration.showNotification(data.title || "my-cinematek", {
     body: data.body || "Une nouvelle critique est en ligne.",
-    icon: "/icons/icon.svg",
+    icon: "/icons/icon-192.png",
     tag: data.tag,
     data: { url: data.url || "/" },
   }));
