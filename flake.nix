@@ -15,7 +15,7 @@
       packageFor =
         pkgs:
         let
-          python = pkgs.python3.withPackages (packages: [ packages.psycopg packages.pywebpush ]);
+          python = pkgs.python3.withPackages (packages: [ packages.psycopg packages.cryptography ]);
           appFiles = pkgs.stdenvNoCC.mkDerivation {
             pname = "my-cinematek-files";
             version = "1.0.0";

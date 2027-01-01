@@ -651,11 +651,16 @@ def remember_site_origin(origin):
 push_keys_cache = []
 push_keys_lock = threading.Lock()
 
+def b64url(raw):
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+def b64url_decode(text):
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
 def push_keys():
     """(public, private) VAPID keys, created on first use and kept in the
-    database, so no setup is needed. Returns None if pywebpush is missing."""
+    database, so no setup is needed. Returns None if cryptography is missing."""
     try:
-        import pywebpush  # noqa: F401
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric import ec
     except ImportError:
@@ -666,21 +671,66 @@ def push_keys():
         public_key, private_key = db.get_setting("vapid_public_key"), db.get_setting("vapid_private_key")
         if not public_key or not private_key:
             key = ec.generate_private_key(ec.SECP256R1())
-            encode = lambda raw: base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
-            private_key = encode(key.private_numbers().private_value.to_bytes(32, "big"))
-            public_key = encode(key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
+            private_key = b64url(key.private_numbers().private_value.to_bytes(32, "big"))
+            public_key = b64url(key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
             db.set_setting("vapid_private_key", private_key)
             db.set_setting("vapid_public_key", public_key)
             print("Notification keys created.", flush=True)
         push_keys_cache.append((public_key, private_key))
         return push_keys_cache[0]
 
+def send_push(subscription, payload, keys, subject, ttl):
+    """Send one Web Push message (RFC 8291 encryption, RFC 8292 VAPID) using
+    only the cryptography package. Returns the push service's HTTP status."""
+    import hashlib
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    def hkdf(salt, ikm, info, length):
+        prk = hmac.new(salt, ikm, hashlib.sha256).digest()
+        return hmac.new(prk, info + b"\x01", hashlib.sha256).digest()[:length]
+
+    # Encrypt the payload for the reader's browser.
+    reader_public = b64url_decode(subscription["keys"]["p256dh"])
+    auth_secret = b64url_decode(subscription["keys"]["auth"])
+    reader_key = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), reader_public)
+    local_key = ec.generate_private_key(ec.SECP256R1())
+    local_public = local_key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    shared = local_key.exchange(ec.ECDH(), reader_key)
+    ikm = hkdf(auth_secret, shared, b"WebPush: info\x00" + reader_public + local_public, 32)
+    salt = os.urandom(16)
+    content_key = hkdf(salt, ikm, b"Content-Encoding: aes128gcm\x00", 16)
+    nonce = hkdf(salt, ikm, b"Content-Encoding: nonce\x00", 12)
+    ciphertext = AESGCM(content_key).encrypt(nonce, payload.encode() + b"\x02", None)
+    body = salt + (4096).to_bytes(4, "big") + bytes([len(local_public)]) + local_public + ciphertext
+
+    # Sign a short-lived token so the push service knows the site sent it.
+    endpoint = urlparse(subscription["endpoint"])
+    claims = {"aud": f"{endpoint.scheme}://{endpoint.netloc}", "exp": int(time.time()) + 12 * 3600, "sub": subject}
+    signing_input = b64url(json.dumps({"typ": "JWT", "alg": "ES256"}).encode()) + "." + b64url(json.dumps(claims).encode())
+    signing_key = ec.derive_private_key(int.from_bytes(b64url_decode(keys[1]), "big"), ec.SECP256R1())
+    r, s = decode_dss_signature(signing_key.sign(signing_input.encode(), ec.ECDSA(hashes.SHA256())))
+    token = signing_input + "." + b64url(r.to_bytes(32, "big") + s.to_bytes(32, "big"))
+
+    request = Request(subscription["endpoint"], data=body, method="POST", headers={
+        "Authorization": f"vapid t={token}, k={keys[0]}",
+        "Content-Encoding": "aes128gcm",
+        "Content-Type": "application/octet-stream",
+        "TTL": str(ttl),
+        "Urgency": "normal",
+    })
+    try:
+        with urlopen(request, timeout=10) as response:
+            return response.status
+    except HTTPError as error:
+        return error.code
+
 def notify_subscribers(post, origin):
     keys = push_keys()
     if not post or not keys:
         return
-    private_key = keys[1]
-    from pywebpush import WebPushException, webpush
     film = post.get("film") or {}
     title = film.get("title") or post.get("movieTitle") or "Nouvelle critique"
     payload = json.dumps({
@@ -689,23 +739,23 @@ def notify_subscribers(post, origin):
         "url": f"/critique/{post['id']}",
         "tag": f"review-{post['id']}",
     })
-    claims = {"sub": origin}
     sent = 0
     for subscription in db.all_subscriptions():
         if not valid_push_endpoint(subscription["endpoint"]):
             db.delete_subscription(subscription["endpoint"])
             continue
         try:
-            webpush(subscription, payload, vapid_private_key=private_key, vapid_claims=dict(claims), ttl=7 * 24 * 3600, timeout=10)
-            sent += 1
-        except WebPushException as error:
-            # 404/410: the reader unsubscribed or the browser dropped the subscription.
-            if error.response is not None and error.response.status_code in (404, 410):
-                db.delete_subscription(subscription["endpoint"])
-            else:
-                print(f"Push notification failed: {error}", flush=True)
+            status = send_push(subscription, payload, keys, origin, 7 * 24 * 3600)
         except Exception as error:
             print(f"Push notification failed: {error}", flush=True)
+            continue
+        if 200 <= status < 300:
+            sent += 1
+        elif status in (404, 410):
+            # The reader unsubscribed or the browser dropped the subscription.
+            db.delete_subscription(subscription["endpoint"])
+        else:
+            print(f"Push notification failed: HTTP {status}", flush=True)
     print(f"Push notifications sent: {sent}.", flush=True)
 
 if __name__ == "__main__":
