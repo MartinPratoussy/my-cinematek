@@ -1,10 +1,13 @@
+import base64
 import json
 import os
 import re
 import sqlite3
+import sys
 import threading
 import unicodedata
 import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
@@ -13,6 +16,9 @@ from urllib.request import Request, urlopen
 
 TMDB_API_URL = "https://api.themoviedb.org/3/search/movie"
 DEFAULT_DB = os.path.join(os.environ.get("LOCALAPPDATA", os.path.dirname(__file__)), "my-cinematek.db")
+# Only the browsers' own push services may receive notifications, so a
+# subscription can never make the server send requests elsewhere.
+PUSH_HOSTS = ("fcm.googleapis.com", ".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com")
 
 def normalized_title(value):
     plain = unicodedata.normalize("NFKD", str(value or "")).encode("ascii", "ignore").decode().lower()
@@ -87,6 +93,17 @@ class Database:
                 self.query(f"ALTER TABLE watched_films ADD COLUMN {column} {definition}")
             except Exception:
                 pass
+        self.query(f"CREATE TABLE IF NOT EXISTS push_subscriptions (id {identity}, endpoint TEXT NOT NULL UNIQUE, keys TEXT NOT NULL, created_at TEXT NOT NULL)")
+
+    def save_subscription(self, endpoint, keys):
+        self.query("DELETE FROM push_subscriptions WHERE endpoint = ?", (endpoint,))
+        self.query("INSERT INTO push_subscriptions (endpoint, keys, created_at) VALUES (?, ?, ?)", (endpoint, json.dumps(keys), datetime.now(timezone.utc).date().isoformat()))
+
+    def delete_subscription(self, endpoint):
+        self.query("DELETE FROM push_subscriptions WHERE endpoint = ?", (endpoint,))
+
+    def all_subscriptions(self):
+        return [{"endpoint": row[0], "keys": json.loads(row[1])} for row in self.query("SELECT endpoint, keys FROM push_subscriptions", fetch=True)]
 
     def insert_watched(self, item):
         values = (item["date"], json.dumps(item.get("venue", {})), item.get("rating"), item.get("note", ""), int(bool(item.get("rewatch"))), json.dumps(item.get("film", {})), item.get("sourceUrl", ""))
@@ -173,7 +190,8 @@ class Database:
     def delete_post(self, post_id):
         self.query("DELETE FROM posts WHERE id = ?", (post_id,))
 
-db = Database()
+# Generating keys needs no database.
+db = None if "--generate-vapid-keys" in sys.argv else Database()
 
 class CinematekHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
@@ -203,6 +221,9 @@ class CinematekHandler(SimpleHTTPRequestHandler):
             limit = min(max(int(params.get("limit", [8])[0]), 1), 50)
             offset = max(int(params.get("offset", [0])[0]), 0)
             return self.send_json(db.all_watched(limit, offset))
+        if parsed.path == "/api/push/key":
+            public_key = os.environ.get("VAPID_PUBLIC_KEY", "")
+            return self.send_json({"publicKey": public_key} if public_key and push_available() else {"error": "Notifications are not configured."}, 200 if public_key and push_available() else 503)
         if parsed.path == "/api/search": return self.search_tmdb(query)
         if parsed.path == "/api/movie": return self.movie_details(parse_qs(parsed.query).get("id", [""])[0].strip())
         if parsed.path == "/api/places": return self.search_places(query)
@@ -217,6 +238,17 @@ class CinematekHandler(SimpleHTTPRequestHandler):
             if not self.authorized(): return self.send_json({"error": "Author access required."}, 401)
             payload = self.read_json()
             return self.sync_letterboxd(str(payload.get("username", "")).strip())
+        if path == "/api/push/subscribe":
+            payload = self.read_json()
+            endpoint = str(payload.get("endpoint", ""))
+            keys = payload.get("keys") or {}
+            if not valid_push_endpoint(endpoint) or not isinstance(keys, dict) or not all(isinstance(keys.get(name), str) and 0 < len(keys[name]) <= 200 for name in ("p256dh", "auth")):
+                return self.send_json({"error": "Invalid subscription."}, 400)
+            db.save_subscription(endpoint, {"p256dh": keys["p256dh"], "auth": keys["auth"]})
+            return self.send_json({"subscribed": True}, 201)
+        if path == "/api/push/unsubscribe":
+            db.delete_subscription(str(self.read_json().get("endpoint", "")))
+            return self.send_json({"subscribed": False})
         if path == "/api/watched/fill-posters":
             if not self.authorized(): return self.send_json({"error": "Author access required."}, 401)
             return self.send_json(self.fill_missing_posters())
@@ -226,7 +258,9 @@ class CinematekHandler(SimpleHTTPRequestHandler):
         if path != "/api/posts": return self.send_json({"error": "Not found."}, 404)
         if not self.authorized(): return self.send_json({"error": "Author access required."}, 401)
         post_id = db.insert_post(self.read_json())
-        return self.send_json(db.get_post(post_id), 201)
+        post = db.get_post(post_id)
+        threading.Thread(target=notify_subscribers, args=(post, self.site_origin()), daemon=True).start()
+        return self.send_json(post, 201)
 
     def do_PUT(self):
         path = urlparse(self.path).path
@@ -260,6 +294,11 @@ class CinematekHandler(SimpleHTTPRequestHandler):
     def authorized(self):
         password = os.environ.get("AUTHOR_PASSWORD", "")
         return bool(password) and self.headers.get("X-Author-Password") == password
+    def site_origin(self):
+        host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "localhost"
+        scheme = self.headers.get("X-Forwarded-Proto") or ("http" if host.startswith(("localhost", "127.0.0.1")) else "https")
+        return f"{scheme}://{host}"
+
     def read_json(self): return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8"))
 
     def search_tmdb(self, query):
@@ -444,7 +483,63 @@ class CinematekHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-if __name__ == "__main__":
+def valid_push_endpoint(endpoint):
+    parsed = urlparse(endpoint)
+    host = parsed.hostname or ""
+    return parsed.scheme == "https" and len(endpoint) <= 1000 and any(host == name or (name.startswith(".") and host.endswith(name)) for name in PUSH_HOSTS)
+
+def push_available():
+    try:
+        import pywebpush  # noqa: F401
+    except ImportError:
+        return False
+    return bool(os.environ.get("VAPID_PRIVATE_KEY"))
+
+def notify_subscribers(post, origin):
+    private_key = os.environ.get("VAPID_PRIVATE_KEY", "")
+    if not post or not private_key or not push_available():
+        return
+    from pywebpush import WebPushException, webpush
+    film = post.get("film") or {}
+    title = film.get("title") or post.get("movieTitle") or "Nouvelle critique"
+    payload = json.dumps({
+        "title": f"Nouvelle critique · {title}",
+        "body": post.get("title") or title,
+        "url": f"/?review={post['id']}",
+        "tag": f"review-{post['id']}",
+    })
+    claims = {"sub": os.environ.get("VAPID_SUBJECT") or origin}
+    sent = 0
+    for subscription in db.all_subscriptions():
+        if not valid_push_endpoint(subscription["endpoint"]):
+            db.delete_subscription(subscription["endpoint"])
+            continue
+        try:
+            webpush(subscription, payload, vapid_private_key=private_key, vapid_claims=dict(claims), ttl=7 * 24 * 3600, timeout=10)
+            sent += 1
+        except WebPushException as error:
+            # 404/410: the reader unsubscribed or the browser dropped the subscription.
+            if error.response is not None and error.response.status_code in (404, 410):
+                db.delete_subscription(subscription["endpoint"])
+            else:
+                print(f"Push notification failed: {error}", flush=True)
+        except Exception as error:
+            print(f"Push notification failed: {error}", flush=True)
+    print(f"Push notifications sent: {sent}.", flush=True)
+
+def generate_vapid_keys():
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    key = ec.generate_private_key(ec.SECP256R1())
+    encode = lambda raw: base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+    private_raw = key.private_numbers().private_value.to_bytes(32, "big")
+    public_raw = key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    print(f"VAPID_PUBLIC_KEY={encode(public_raw)}")
+    print(f"VAPID_PRIVATE_KEY={encode(private_raw)}")
+
+if __name__ == "__main__" and "--generate-vapid-keys" in sys.argv:
+    generate_vapid_keys()
+elif __name__ == "__main__":
     # Empty HOST listens on all interfaces (needed on Render)
     host = os.environ.get("HOST", "")
     port = int(os.environ.get("PORT", "8000"))

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Confidentialité | my-cinematek</title>
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F1ECE2" />
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="fonts.css?v=20270101-01" />
+    <link rel="stylesheet" href="styles.css?v=20270101-revue-20" />
+    <script>
+        (() => {
+            let theme;
+            try { theme = localStorage.getItem("my-cinematek-theme"); } catch (_) {}
+            const dark = theme ? theme === "dark" : window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+            document.documentElement.dataset.theme = dark ? "dark" : "light";
+        })();
+    </script>
+</head>
+
+<body>
+    <div class="revue">
+        <header class="site-header">
+            <div class="running-head">
+                <p class="running-title"><a class="running-brand" href="/"><em>my-</em>cinematek</a></p>
+                <a class="back-top" href="/">← Retour à la revue</a>
+            </div>
+        </header>
+        <main class="legal-page">
+            <p class="eyebrow">vos données</p>
+            <h1>Confidentialité</h1>
+            <p>my-cinematek est un carnet personnel. Il n’utilise ni publicité, ni outil de mesure d’audience, ni cookie.</p>
+
+            <h2>Ce que votre navigateur garde</h2>
+            <p>Le thème (jour ou nuit) et la langue des titres (VF ou VO) que vous choisissez sont enregistrés dans votre navigateur, uniquement pour s’en souvenir à votre prochaine visite. Ils ne sont jamais envoyés au site.</p>
+
+            <h2>Les notifications</h2>
+            <p>Si vous cliquez sur «&nbsp;Me prévenir&nbsp;» et acceptez les notifications, votre navigateur crée une adresse d’abonnement technique. Elle est enregistrée sur le serveur du site avec sa date, et sert uniquement à vous prévenir de la publication d’une nouvelle critique. Elle ne contient ni votre nom, ni votre adresse e-mail, et n’est partagée avec personne.</p>
+            <p>Les notifications passent par le service de votre navigateur (Google, Mozilla, Apple ou Microsoft), qui les achemine jusqu’à votre appareil.</p>
+            <p>Pour vous désabonner, cliquez de nouveau sur le bouton «&nbsp;Abonné·e&nbsp;», ou retirez l’autorisation dans les réglages de votre navigateur. L’adresse est alors supprimée du serveur, au plus tard lors de l’envoi suivant.</p>
+
+            <h2>Affiches et lieux</h2>
+            <p>Les affiches proviennent de TMDB et passent par le serveur du site&nbsp;: votre navigateur ne contacte pas TMDB. Les liens vers les cinémas ouvrent OpenStreetMap seulement si vous cliquez dessus.</p>
+
+            <h2>Hébergement et droits</h2>
+            <p>Le site et sa base de données sont hébergés par Render (voir les <a href="mentions-legales.html">mentions légales</a>). Conformément au RGPD, vous pouvez demander l’accès à vos données ou leur suppression&nbsp;; le désabonnement les supprime déjà. Vous pouvez aussi adresser une réclamation à la <a href="https://www.cnil.fr/fr/plaintes" rel="noreferrer">CNIL</a>.</p>
+        </main>
+    </div>
+</body>
+
+</html>

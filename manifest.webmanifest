@@ -1,0 +1,12 @@
+{
+  "name": "my-cinematek",
+  "short_name": "my-cinematek",
+  "description": "Revue personnelle de cinéma",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f1ece2",
+  "theme_color": "#f1ece2",
+  "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

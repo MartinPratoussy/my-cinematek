@@ -460,6 +460,70 @@ ol {
     transform: rotate(180deg);
 }
 
+/* "Me prévenir" — brick stamp beside the theme switch; filled once subscribed. */
+.notify-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid var(--brick);
+    background: none;
+    color: var(--brick);
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color var(--speed) var(--ease), background-color var(--speed) var(--ease);
+}
+
+.notify-toggle-bell {
+    width: 0.85rem;
+    height: 0.85rem;
+    flex: none;
+}
+
+.notify-toggle-bell path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.notify-toggle:hover,
+.notify-toggle.is-on {
+    background: var(--brick);
+    color: var(--paper);
+}
+
+.notify-toggle.is-on .notify-toggle-bell path:first-child {
+    fill: currentColor;
+}
+
+.notify-toggle:disabled {
+    opacity: 0.6;
+    cursor: progress;
+}
+
+/* The phone running head is full: keep only the bell there. */
+@media (max-width: 559px) {
+    .notify-toggle {
+        padding: 0.3rem 0.45rem;
+    }
+
+    .notify-toggle-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
 /* ==========================================================================
    À la une — asymmetric cover story
    ========================================================================== */
@@ -1181,6 +1245,49 @@ ol {
         grid-auto-columns: 13rem;
         gap: 1.75rem;
     }
+}
+
+/* ==========================================================================
+   Legal pages — mentions légales, confidentialité
+   ========================================================================== */
+
+.legal-page {
+    max-width: calc(38rem + 2 * var(--gutter));
+    margin: 0 auto;
+    padding: clamp(2.5rem, 6vw, 4.5rem) var(--gutter) var(--rhythm);
+}
+
+.legal-page h1 {
+    margin: 0.5rem 0 2rem;
+    font-size: clamp(2.2rem, 6vw, 3.4rem);
+    font-weight: 200;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+}
+
+.legal-page h2 {
+    margin: 2.25rem 0 0.6rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--rule);
+    color: var(--brick);
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.legal-page p + p {
+    margin-top: 0.9rem;
+}
+
+.legal-page a {
+    text-decoration-color: var(--rule);
+    text-underline-offset: 0.2em;
+}
+
+.legal-page a:hover {
+    color: var(--brick);
 }
 
 /* ==========================================================================

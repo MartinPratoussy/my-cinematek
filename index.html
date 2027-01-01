@@ -8,12 +8,11 @@
     <meta name="description" content="Revue personnelle de cinéma : critiques, séances et films vus sans critique, au fil des jours." />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#F1ECE2" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-        href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,200;0,8..60,300;0,8..60,400;0,8..60,600;1,8..60,200;1,8..60,300;1,8..60,400&display=swap"
-        rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=20261231-revue-19" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/icon.svg" />
+    <link rel="stylesheet" href="fonts.css?v=20270101-01" />
+    <link rel="stylesheet" href="styles.css?v=20270101-revue-20" />
     <script>
         (() => {
             let theme;
@@ -43,6 +42,10 @@
                     <button type="button" data-title-language="fr" aria-pressed="true">VF</button>
                     <button type="button" data-title-language="original" aria-pressed="false">VO</button>
                 </div>
+                <button id="notify-toggle" class="notify-toggle" type="button" aria-pressed="false" hidden>
+                    <svg class="notify-toggle-bell" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6c-2.4 0-4 1.8-4 4.2v2.9L2.6 11h10.8L12 8.7V5.8c0-2.4-1.6-4.2-4-4.2Z" /><path d="M6.4 12.8a1.7 1.7 0 0 0 3.2 0" /></svg>
+                    <span class="notify-toggle-label">Me prévenir</span>
+                </button>
                 <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Passer en thème sombre">
                     <span class="theme-toggle-mark" aria-hidden="true"></span>
                     <span class="theme-toggle-label">Nuit</span>
@@ -121,6 +124,8 @@
                     <a href="#une">À la une</a>
                     <a href="#journal">Le journal</a>
                     <a href="#bref">En bref</a>
+                    <a href="mentions-legales.html">Mentions légales</a>
+                    <a href="confidentialite.html">Confidentialité</a>
                 </nav>
                 <div class="colophon-type">
                     <p class="colophon-label">Composition</p>
@@ -157,6 +162,7 @@
     </script>
     <script src="public.js?v=20261231-revue-19"></script>
     <script src="theme.js?v=20261229-revue-03"></script>
+    <script src="notify.js?v=20270101-01"></script>
 </body>
 
 </html>

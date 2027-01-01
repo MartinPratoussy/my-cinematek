@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mentions légales | my-cinematek</title>
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F1ECE2" />
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="fonts.css?v=20270101-01" />
+    <link rel="stylesheet" href="styles.css?v=20270101-revue-20" />
+    <script>
+        (() => {
+            let theme;
+            try { theme = localStorage.getItem("my-cinematek-theme"); } catch (_) {}
+            const dark = theme ? theme === "dark" : window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+            document.documentElement.dataset.theme = dark ? "dark" : "light";
+        })();
+    </script>
+</head>
+
+<body>
+    <div class="revue">
+        <header class="site-header">
+            <div class="running-head">
+                <p class="running-title"><a class="running-brand" href="/"><em>my-</em>cinematek</a></p>
+                <a class="back-top" href="/">← Retour à la revue</a>
+            </div>
+        </header>
+        <main class="legal-page">
+            <p class="eyebrow">informations</p>
+            <h1>Mentions légales</h1>
+            <h2>Éditeur</h2>
+            <p>my-cinematek est un site personnel et non commercial, édité par un particulier. Conformément à l’article 6, III, 2 de la loi n°&nbsp;2004-575 du 21 juin 2004 (LCEN), ses coordonnées ont été communiquées à l’hébergeur.</p>
+
+            <h2>Hébergeur</h2>
+            <p>Render Services, Inc.<br />525 Brannan Street, Suite 300<br />San Francisco, CA 94107, États-Unis<br /><a href="https://render.com" rel="noreferrer">render.com</a></p>
+
+            <h2>Contenus</h2>
+            <p>Les textes des critiques appartiennent à leur auteur. Les affiches et informations sur les films proviennent de <a href="https://www.themoviedb.org" rel="noreferrer">TMDB</a>&nbsp;; ce site utilise l’API de TMDB sans être approuvé ni certifié par TMDB. Les affiches restent la propriété de leurs ayants droit.</p>
+            <p>Polices Source Serif&nbsp;4 et Instrument Sans, sous licence SIL Open Font License.</p>
+
+            <h2>Données personnelles</h2>
+            <p>Voir la page <a href="confidentialite.html">Confidentialité</a>.</p>
+        </main>
+    </div>
+</body>
+
+</html>

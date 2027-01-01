@@ -49,6 +49,10 @@ Open the public site at http://localhost:8000. The `/admin.html` page is passwor
 
 Get a TMDB API key from https://www.themoviedb.org/settings/api.
 
+### Notifications
+
+Readers can subscribe to browser notifications for new reviews with the "Me prévenir" button. Generate the keys once with `python server.py --generate-vapid-keys`, then set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Without them the button says the feature is unavailable. Every new review (not edits) notifies all subscribers.
+
 ## Public API (GET routes)
 
 The app exposes a small public JSON API for read-only access. These endpoints are designed for GET requests and return JSON payloads that match the data used by the site.

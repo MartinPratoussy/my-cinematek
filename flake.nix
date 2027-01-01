@@ -15,7 +15,7 @@
       packageFor =
         pkgs:
         let
-          python = pkgs.python3.withPackages (packages: [ packages.psycopg ]);
+          python = pkgs.python3.withPackages (packages: [ packages.psycopg packages.pywebpush ]);
           appFiles = pkgs.stdenvNoCC.mkDerivation {
             pname = "my-cinematek-files";
             version = "1.0.0";
@@ -23,7 +23,7 @@
             dontBuild = true;
             installPhase = ''
               mkdir -p "$out/share/my-cinematek"
-              cp server.py *.html *.css *.js "$out/share/my-cinematek/"
+              cp -r server.py *.html *.css *.js *.webmanifest fonts icons "$out/share/my-cinematek/"
             '';
           };
         in
